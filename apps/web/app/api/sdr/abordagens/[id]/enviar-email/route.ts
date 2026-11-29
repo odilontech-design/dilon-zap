@@ -13,7 +13,7 @@ import { criarEnviadorSmtp, limitesDoSdr } from "@/lib/sdr/smtp";
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   return rotaSdr(
     req,
-    "escrever",
+    "operar",
     async (a, corpo) => {
       const r = await a.sdr.comercial.enviarEmail(params.id, corpo, a.user, criarEnviadorSmtp(), limitesDoSdr().emailPorDia);
       // Só o destinatário e o assunto vão para a auditoria, nunca o texto.

@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 }
 
 export async function PUT(req: Request, { params }: Ctx) {
-  return rotaSdr(req, "escrever", async (a, corpo) => {
+  return rotaSdr(req, "operar", async (a, corpo) => {
     const salvo = await a.sdr.comercial.salvar(params.id, corpo, a.user);
     await logAudit({ actor: a.user, action: "sdr.comercial.atualizado", metadata: { empresaId: params.id } });
     return salvo;

@@ -78,7 +78,7 @@ const titulo = "text-sm font-semibold";
 const input = "w-full rounded-md border border-neutral-300 bg-surface px-2 py-1.5 text-sm";
 
 /** A parte comercial da ficha: tudo para prospectar a empresa sem sair daqui. */
-export function FichaComercial({ empresa, podeEscrever, aoMudar }: { empresa: DadosDaEmpresa; podeEscrever: boolean; aoMudar: () => void }) {
+export function FichaComercial({ empresa, podeOperar, aoMudar }: { empresa: DadosDaEmpresa; podeOperar: boolean; aoMudar: () => void }) {
   const { data, error, mutate } = useSWR<Ficha>(`/api/sdr/empresas/${empresa.id}/comercial`, fetcher);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro" | "atencao"; texto: string } | null>(null);
   const atualizar = () => {
@@ -90,7 +90,7 @@ export function FichaComercial({ empresa, podeEscrever, aoMudar }: { empresa: Da
   if (error) return <p className="text-sm text-red-600">{(error as Error).message}</p>;
   if (!data) return <p className="text-sm text-neutral-400">Carregando a ficha comercial...</p>;
   const a = data.acompanhamento;
-  const leitura = !podeEscrever;
+  const leitura = !podeOperar;
 
   return (
     <div className="flex flex-col gap-4">

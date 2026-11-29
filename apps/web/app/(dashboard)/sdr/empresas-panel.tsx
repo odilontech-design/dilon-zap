@@ -91,11 +91,13 @@ const SITUACOES: StatusProspecto[] = ["QUALIFICADO", "VERIFICAR", "NAO_QUALIFICA
 
 export function EmpresasPanel({
   podeEscrever,
+  podeOperar,
   campanhas,
   perfis,
   filtroInicial,
 }: {
   podeEscrever: boolean;
+  podeOperar: boolean;
   campanhas: { id: string; nome: string }[];
   perfis: { id: string; nome: string }[];
   filtroInicial?: FiltroInicial;
@@ -470,7 +472,7 @@ export function EmpresasPanel({
           </button>
         </div>
       )}
-      {aberta && <FichaDaEmpresa id={aberta} podeEscrever={podeEscrever} aoMudar={() => mutate()} onFechar={() => setAberta(null)} />}
+      {aberta && <FichaDaEmpresa id={aberta} podeOperar={podeOperar} aoMudar={() => mutate()} onFechar={() => setAberta(null)} />}
       {adicionando && <AdicionarEmpresa onFechar={() => setAdicionando(false)} aoAdicionar={() => { setAdicionando(false); setMsg("Empresa enviada. Ela aparece na lista em instantes (se já existir, o sistema a reconhece como repetida)."); setTimeout(() => mutate(), 3000); }} />}
     </div>
   );
@@ -547,7 +549,7 @@ type Ficha = Omit<EmpresaLinha, "prospectos"> & {
   prospectos: (ProspectoLinha & { icpNome: string; qualificadoEm: string | null; criterios: { chave: string; nome: string; tipo: string; peso: number; obrigatorio: boolean; situacao: string; justificativa: string }[] | null })[];
 };
 
-export function FichaDaEmpresa({ id, onFechar, podeEscrever, aoMudar }: { id: string; onFechar: () => void; podeEscrever: boolean; aoMudar: () => void }) {
+export function FichaDaEmpresa({ id, onFechar, podeOperar, aoMudar }: { id: string; onFechar: () => void; podeOperar: boolean; aoMudar: () => void }) {
   const { data, error, mutate: recarregar } = useSWR<Ficha>(`/api/sdr/empresas/${id}`, fetcher);
   const linha = (nome: string, valor: string | null | undefined) => (
     <div className="flex gap-2 text-sm">
@@ -585,7 +587,7 @@ export function FichaDaEmpresa({ id, onFechar, podeEscrever, aoMudar }: { id: st
             )}
             <FichaComercial
               empresa={{ id: data.id, nome: nomeDaEmpresa(data), razaoSocial: data.razaoSocial, nomeFantasia: data.nomeFantasia, email: data.email, telefone: data.telefone, site: data.site, instagram: data.instagram, cidade: data.cidade, uf: data.uf, segmento: data.segmento }}
-              podeEscrever={podeEscrever}
+              podeOperar={podeOperar}
               aoMudar={() => {
                 recarregar();
                 aoMudar();

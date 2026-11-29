@@ -100,7 +100,7 @@ function MetaDoDia({ meta }: { meta: Resumo["meta"] }) {
 }
 
 /** A fila do dia: o que contatar, o que revisar, o que preparar. Nada aqui envia; quem envia é você, pelo Inbox. */
-export function FilaPanel({ podeEscrever, campanhas }: { podeEscrever: boolean; campanhas: Campanha[] }) {
+export function FilaPanel({ podeEscrever, podeOperar, campanhas }: { podeEscrever: boolean; podeOperar: boolean; campanhas: Campanha[] }) {
   const [campanhaId, setCampanhaId] = useState("");
   const [canal, setCanal] = useState<Canal>("LIGACAO");
   const [meta, setMeta] = useState(20);
@@ -322,7 +322,7 @@ export function FilaPanel({ podeEscrever, campanhas }: { podeEscrever: boolean; 
         )}
       </section>
 
-      {podeEscrever && <ResultadosEmLote campanhaId={campanhaId} aoMudar={recarregar} abrirFicha={setAberta} />}
+      {podeOperar && <ResultadosEmLote campanhaId={campanhaId} aoMudar={recarregar} abrirFicha={setAberta} />}
       <FunilDasCampanhas dados={funil.data?.itens} erro={funil.error as Error | undefined} />
 
       {revisando && (
@@ -337,7 +337,7 @@ export function FilaPanel({ podeEscrever, campanhas }: { podeEscrever: boolean; 
           }}
         />
       )}
-      {aberta && <FichaDaEmpresa id={aberta} podeEscrever={podeEscrever} aoMudar={recarregar} onFechar={() => { setAberta(null); recarregar(); }} />}
+      {aberta && <FichaDaEmpresa id={aberta} podeOperar={podeOperar} aoMudar={recarregar} onFechar={() => { setAberta(null); recarregar(); }} />}
     </div>
   );
 }

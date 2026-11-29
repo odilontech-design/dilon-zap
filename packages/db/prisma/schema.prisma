@@ -258,6 +258,8 @@ model Tenant {
   baixasDoSite          BaixaDoSite[]
   vendasDoSite          VendaDoSite[]
   movimentosArmacao     MovimentoArmacao[]
+  rotinaMarcas          RotinaMarca[]
+  rotinaNumeros         RotinaNumero[]
 }
 
 // Um setor da empresa: Fiscal, Contábil, Departamento Pessoal.
@@ -4553,4 +4555,36 @@ model EstatisticaVitrine {
 
   @@id([tenantId, dia, veiculoId])
   @@index([tenantId, veiculoId])
+}
+
+/// "Rotina da equipe" (Dilon Tech): a tarefa do dia que alguém marcou como feita. Existe a linha = feita; desmarcar apaga.
+/// `dia` é a data do calendário no formato AAAA-MM-DD (texto: é o dia da equipe, não um instante) e `tarefa` é o id
+/// fixo da tarefa em apps/web/lib/rotina/dados.ts.
+model RotinaMarca {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  dia       String
+  tarefa    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, dia, tarefa])
+  @@index([tenantId, dia])
+}
+
+/// "Rotina da equipe": os números que a equipe registra no fim do dia (abordagens, respostas, demonstrações...).
+/// Um valor por dia e por campo; o placar da semana soma estas linhas.
+model RotinaNumero {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  dia       String
+  campo     String
+  valor     Int
+  userId    String
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, dia, campo])
+  @@index([tenantId, dia])
 }

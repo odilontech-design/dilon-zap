@@ -44,7 +44,7 @@ const paraLista = (texto: string) => [...new Set(texto.split(/[,\n]/).map((t) =>
 
 type Aba = "hoje" | "fila" | "campanhas" | "perfis" | "empresas" | "importacoes" | "bloqueios" | "ia" | "vendedor";
 
-export function SdrPanel({ podeEscrever }: { podeEscrever: boolean }) {
+export function SdrPanel({ podeEscrever, podeOperar }: { podeEscrever: boolean; podeOperar: boolean }) {
   const [aba, setAba] = useState<Aba>("hoje");
   // Ao vir de "Ver empresas bloqueadas", a aba de empresas já abre filtrada.
   const [filtroEmpresas, setFiltroEmpresas] = useState<FiltroInicial | undefined>(undefined);
@@ -94,11 +94,11 @@ export function SdrPanel({ podeEscrever }: { podeEscrever: boolean }) {
         {aba_("vendedor", "Vendedor IA")}
       </div>
 
-      {aba === "fila" && <FilaPanel podeEscrever={podeEscrever} campanhas={listaDeCampanhas} />}
+      {aba === "fila" && <FilaPanel podeEscrever={podeEscrever} podeOperar={podeOperar} campanhas={listaDeCampanhas} />}
       {aba === "hoje" && (
         <HojePanel
           abrirFila={() => setAba("fila")}
-          podeEscrever={podeEscrever}
+          podeOperar={podeOperar}
           abrirCentral={(filtro) => {
             setFiltroEmpresas(filtro);
             setAba("empresas");
@@ -128,7 +128,7 @@ export function SdrPanel({ podeEscrever }: { podeEscrever: boolean }) {
           }}
         />
       )}
-      {aba === "empresas" && <EmpresasPanel key={JSON.stringify(filtroEmpresas ?? {})} podeEscrever={podeEscrever} campanhas={listaDeCampanhas} perfis={listaDePerfis} filtroInicial={filtroEmpresas} />}
+      {aba === "empresas" && <EmpresasPanel key={JSON.stringify(filtroEmpresas ?? {})} podeEscrever={podeEscrever} podeOperar={podeOperar} campanhas={listaDeCampanhas} perfis={listaDePerfis} filtroInicial={filtroEmpresas} />}
       {aba === "importacoes" && <ImportacoesPanel podeEscrever={podeEscrever} campanhas={listaDeCampanhas} />}
       {aba === "bloqueios" && (
         <BloqueiosPanel

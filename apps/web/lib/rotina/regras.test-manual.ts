@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { diaValido, marcaSchema, numeroSchema, periodoValido } from "./regras";
+
+const ok = (n: string) => console.log(`ok    ${n}`);
+assert.equal(diaValido("2026-12-01"), true);
+assert.equal(diaValido("2026-02-30"), false);
+assert.equal(diaValido("2026-2-3"), false);
+assert.equal(diaValido("amanhã"), false);
+ok("datas: formato e existência");
+assert.equal(marcaSchema.safeParse({ dia: "2026-12-01", tarefa: "pr1", feita: true }).success, true);
+assert.equal(marcaSchema.safeParse({ dia: "2026-12-01", tarefa: "inventada", feita: true }).success, false);
+assert.equal(marcaSchema.safeParse({ dia: "2026-12-01", tarefa: "pr1", feita: true, tenantId: "outro" }).success, false);
+ok("marca: só tarefa conhecida e nada de tenantId no corpo");
+assert.equal(numeroSchema.safeParse({ dia: "2026-12-01", campo: "abordagens", valor: 25 }).success, true);
+assert.equal(numeroSchema.safeParse({ dia: "2026-12-01", campo: "abordagens", valor: null }).success, true);
+assert.equal(numeroSchema.safeParse({ dia: "2026-12-01", campo: "abordagens", valor: -1 }).success, false);
+assert.equal(numeroSchema.safeParse({ dia: "2026-12-01", campo: "abordagens", valor: 1.5 }).success, false);
+assert.equal(numeroSchema.safeParse({ dia: "2026-12-01", campo: "lucro", valor: 1 }).success, false);
+ok("número: inteiro de 0 a 100000 ou nulo, campo conhecido");
+assert.equal(periodoValido("2026-10-01", "2026-12-14"), true);
+assert.equal(periodoValido("2026-01-01", "2026-12-14"), false);
+assert.equal(periodoValido("2026-12-14", "2026-10-01"), false);
+ok("período: até 120 dias e na ordem certa");
+console.log("\ntudo certo");

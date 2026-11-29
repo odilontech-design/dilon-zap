@@ -15,7 +15,7 @@ import { ErroSdr, repositorioSdr } from "./repositorio";
  * acesso de alguém não pode esperar por isso.
  */
 export type AcessoSdr =
-  | { ok: true; user: CurrentUser; podeEscrever: boolean; repo: ReturnType<typeof repositorioSdr>; sdr: ReturnType<typeof sdrDoTenant> }
+  | { ok: true; user: CurrentUser; podeEscrever: boolean; podeOperar: boolean; repo: ReturnType<typeof repositorioSdr>; sdr: ReturnType<typeof sdrDoTenant> }
   | { ok: false; status: 403; erro: string };
 
 export async function verificarAcessoSdr(nivel: NivelSdr): Promise<AcessoSdr> {
@@ -26,7 +26,7 @@ export async function verificarAcessoSdr(nivel: NivelSdr): Promise<AcessoSdr> {
   ]);
   if (!recursos.has("SDR")) return { ok: false, status: 403, erro: "o SDR não está disponível para esta empresa" };
   if (!atual || !podeSdr(atual.role, nivel)) return { ok: false, status: 403, erro: "seu perfil não tem acesso a esta ação do SDR" };
-  return { ok: true, user, podeEscrever: podeSdr(atual.role, "escrever"), repo: repositorioSdr(user.tenantId), sdr: sdrDoTenant(user.tenantId) };
+  return { ok: true, user, podeEscrever: podeSdr(atual.role, "escrever"), podeOperar: podeSdr(atual.role, "operar"), repo: repositorioSdr(user.tenantId), sdr: sdrDoTenant(user.tenantId) };
 }
 
 export function respostaDeErro(e: unknown) {

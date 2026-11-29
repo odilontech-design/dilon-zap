@@ -93,8 +93,13 @@ const NAV_ITEMS = [
     recurso: "SDR" as Recurso,
     label: "SDR",
     icon: icon(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>),
-    // Mesma regra de leitura de lib/sdr/regras. A barreira real é a rota.
-    somenteGestao: true,
+    // Todo perfil lê o SDR (lib/sdr/regras); o item some sozinho nas empresas sem o recurso. A barreira real é a rota.
+  },
+  {
+    href: "/rotina",
+    recurso: "SDR" as Recurso,
+    label: "Rotina da equipe",
+    icon: icon(<><rect x="4" y="3" width="16" height="18" rx="2" /><path d="m8.5 8.5 1.5 1.5 2.5-3" /><path d="m8.5 14.5 1.5 1.5 2.5-3" /><path d="M14.5 9h2.5M14.5 15h2.5" /></>),
   },
   {
     href: "/saas",
