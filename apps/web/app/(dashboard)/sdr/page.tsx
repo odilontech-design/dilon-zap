@@ -8,7 +8,7 @@ export default async function SdrPage() {
 
   return (
     <div className="p-4 md:p-8">
-      <SdrPanel podeEscrever={acesso.podeEscrever} />
+      <SdrPanel podeEscrever={acesso.podeEscrever} podeOperar={acesso.podeOperar} />
     </div>
   );
 }

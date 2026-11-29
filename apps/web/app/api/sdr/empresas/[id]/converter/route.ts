@@ -10,7 +10,7 @@ import { NOME_DO_FUNIL_DO_SDR, converterEmNegociacao } from "@/lib/sdr/converter
  * contato registrado; aqui ela é reaproveitada (ou criada, se faltar). Repetir devolve a mesma negociação.
  */
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
-  const acesso = await verificarAcessoSdr("escrever");
+  const acesso = await verificarAcessoSdr("operar");
   if (!acesso.ok) return recusa(acesso);
   try {
     const r = await converterEmNegociacao({ acesso, empresaId: params.id, prisma, criarNegociacao });

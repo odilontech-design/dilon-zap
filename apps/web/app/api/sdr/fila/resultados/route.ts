@@ -9,7 +9,7 @@ import { rotaSdr } from "@/lib/sdr/rota";
  * Cada empresa passa pelas regras do resultado individual, inclusive o espelho no CRM; uma que falha não derruba as outras.
  */
 export async function POST(req: Request) {
-  return rotaSdr(req, "escrever", async (a, corpo) => {
+  return rotaSdr(req, "operar", async (a, corpo) => {
     const r = await a.sdr.fila.resultadosEmLote(corpo, a.user);
     const nota = typeof (corpo as { nota?: unknown } | null)?.nota === "string" ? ((corpo as { nota: string }).nota.trim() || null) : null;
     const itens = [];

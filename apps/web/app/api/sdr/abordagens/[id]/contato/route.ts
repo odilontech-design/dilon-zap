@@ -12,7 +12,7 @@ import { rotaSdr } from "@/lib/sdr/rota";
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   return rotaSdr(
     req,
-    "escrever",
+    "operar",
     async (a, corpo) => {
       const r = await a.sdr.comercial.registrarContato(params.id, corpo, a.user);
       if (r.repetido) return { ...r, crm: null };

@@ -85,16 +85,17 @@ describe("regras dos recursos restritos (SDR)", () => {
 });
 
 describe("permissões por perfil", () => {
-  const casos: [string, string, boolean, boolean][] = [
-    ["responsável lê e escreve", "OWNER", true, true],
-    ["superadmin lê e escreve na própria empresa", "SUPERADMIN", true, true],
-    ["financeiro só lê", "FINANCEIRO", true, false],
-    ["atendente não acessa", "AGENT", false, false],
-    ["papel desconhecido não acessa", "OUTRO", false, false],
+  const casos: [string, string, boolean, boolean, boolean][] = [
+    ["responsável lê, opera e escreve", "OWNER", true, true, true],
+    ["superadmin lê, opera e escreve na própria empresa", "SUPERADMIN", true, true, true],
+    ["financeiro só lê", "FINANCEIRO", true, false, false],
+    ["atendente lê e opera, mas não decide (sem escrever)", "AGENT", true, true, false],
+    ["papel desconhecido não acessa", "OUTRO", false, false, false],
   ];
-  for (const [nome, papel, ler, escrever] of casos) {
+  for (const [nome, papel, ler, operar, escrever] of casos) {
     test(nome, () => {
       assert.equal(podeSdr(papel, "ler"), ler);
+      assert.equal(podeSdr(papel, "operar"), operar);
       assert.equal(podeSdr(papel, "escrever"), escrever);
     });
   }

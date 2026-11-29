@@ -30,7 +30,7 @@ const BLOCOS: { id: keyof Hoje; titulo: string; vazio: string; filtro: FiltroIni
 ];
 
 /** A tela para começar o dia: o que fazer agora, sem navegar por várias áreas. */
-export function HojePanel({ podeEscrever, abrirCentral, abrirFila }: { podeEscrever: boolean; abrirCentral: (f: FiltroInicial) => void; abrirFila: () => void }) {
+export function HojePanel({ podeOperar, abrirCentral, abrirFila }: { podeOperar: boolean; abrirCentral: (f: FiltroInicial) => void; abrirFila: () => void }) {
   const { data, error, mutate } = useSWR<Hoje>("/api/sdr/comercial/hoje", fetcher, { refreshInterval: 20_000, keepPreviousData: true });
   const resumo = useSWR<Resumo>("/api/sdr/fila/resumo", fetcher, { refreshInterval: 20_000, keepPreviousData: true });
   const [aberta, setAberta] = useState<string | null>(null);
@@ -108,7 +108,7 @@ export function HojePanel({ podeEscrever, abrirCentral, abrirFila }: { podeEscre
           );
         })}
       </div>
-      {aberta && <FichaDaEmpresa id={aberta} podeEscrever={podeEscrever} aoMudar={() => mutate()} onFechar={() => { setAberta(null); mutate(); }} />}
+      {aberta && <FichaDaEmpresa id={aberta} podeOperar={podeOperar} aoMudar={() => mutate()} onFechar={() => { setAberta(null); mutate(); }} />}
     </div>
   );
 }

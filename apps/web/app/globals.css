@@ -118,3 +118,32 @@ body {
    sólido, sem a cópia desfocada nas bordas. Ver app/loja/[slug]/classico.tsx. */
 .estilo-classico .foto-desfoque { display: none; }
 .estilo-classico .foto-moldura { background: #fff; }
+
+/* Rotina da equipe: textos fixos (abas Comercial, Marketing e Pós-venda), com as cores do tema. */
+.rotina-texto h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 4px; }
+.rotina-texto h3 { font-size: 0.95rem; font-weight: 600; margin: 0 0 6px; }
+.rotina-texto p { margin: 0 0 8px; }
+.rotina-texto .sub { color: rgb(var(--n-500)); font-size: 0.85rem; }
+.rotina-texto .painel { background: rgb(var(--surface)); border: 1px solid rgb(var(--n-200)); border-radius: 12px; padding: 16px; min-width: 0; }
+.rotina-texto .painel.pendente { border-left: 4px solid rgb(180 120 0); }
+.rotina-texto .tag-decidir { font-size: 0.7rem; font-weight: 600; background: rgb(255 242 207); color: rgb(94 66 0); padding: 1px 7px; border-radius: 999px; margin-left: 4px; white-space: nowrap; }
+.rotina-texto ul.simples, .rotina-texto ol.simples { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.rotina-texto .rolavel { overflow-x: auto; }
+.rotina-texto table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.rotina-texto th, .rotina-texto td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgb(var(--n-200)); vertical-align: top; }
+.rotina-texto th { color: rgb(var(--n-500)); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.rotina-texto td.n, .rotina-texto th.n { text-align: right; }
+.rotina-texto .grade2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.rotina-texto .grade2 > * { min-width: 0; }
+.rotina-texto .passos { display: grid; gap: 8px; }
+.rotina-texto .passo { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 10px 12px; border: 1px solid rgb(var(--n-200)); border-radius: 10px; background: rgb(var(--surface)); }
+.rotina-texto .passo .d { font-weight: 700; color: rgb(var(--accent)); }
+.rotina-texto .passo p { margin: 0; }
+.rotina-texto details { border: 1px solid rgb(var(--n-200)); border-radius: 10px; background: rgb(var(--surface)); }
+.rotina-texto details + details { margin-top: 8px; }
+.rotina-texto summary { cursor: pointer; padding: 11px 14px; font-weight: 600; font-size: 0.9rem; }
+.rotina-texto details > .corpo { padding: 0 14px 14px; }
+.rotina-texto pre.msg { white-space: pre-wrap; word-wrap: break-word; font: inherit; font-size: 0.88rem; background: rgb(var(--canvas)); border: 1px solid rgb(var(--n-200)); border-radius: 8px; padding: 10px 12px; margin: 6px 0 8px; }
+.rotina-texto button[data-copiar] { border: 1px solid rgb(var(--n-300)); border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; cursor: pointer; background: rgb(var(--surface)); }
+.rotina-texto button[data-copiar]:hover { border-color: rgb(var(--accent)); }
+@media (max-width: 520px) { .rotina-texto .passo { grid-template-columns: 1fr; gap: 2px; } }
