@@ -761,6 +761,7 @@ Na entrada e na ficha do veículo, ao lado da placa, o botão **"Buscar pela pla
 - **Provedores** (`apps/web/lib/placa.ts`), na ordem: (1) um provedor HTTP configurado por variável: `PLACA_API_URL` com `{placa}` no lugar da placa (o token pode ir na própria URL) e, se precisar, `PLACA_API_HEADERS` (JSON de cabeçalhos). A resposta é lida de forma tolerante (campos em português ou inglês, em qualquer nível; "CHEVROLET/PRISMA" vira marca e modelo; "Gasolina/Álcool" vira Flex). (2) A **MobiAuto**, se a loja tem a conta conectada (`GET /api/vehicle/v1.0/plate/{placa}`: marca, modelo, versão, ano, combustível, chassi, FIPE).
 - **Cache** de 90 dias por placa (`ConsultaPlaca`, só as características): a mesma placa não é cobrada duas vezes.
 - Sem nenhum provedor, o botão avisa "A busca pela placa ainda não está liberada nesta conta".
+- **Automático (v1.125.0)**: a busca roda sozinha quando a placa fica completa (7 caracteres no formato ABC1D23 ou ABC-1234) e a ficha ainda não tem marca nem modelo. Uma vez por placa digitada; se a conta não tem provedor, avisa uma vez e para de tentar. O botão continua para refazer. Cada placa nova é uma consulta ao provedor (cobrada por consulta), mas o cache de 90 dias evita cobrar a mesma placa de novo.
 - **Pendente**: contratar um provedor de dados de veículo por placa (cobrança por consulta) e configurar `PLACA_API_URL`; o leitor tolerante deve aceitar a maioria, mas convém conferir com a resposta real do provedor escolhido (testado só com respostas simuladas).
 
 ## Cadastro no jeito do AutoCerto (v1.84.0)
