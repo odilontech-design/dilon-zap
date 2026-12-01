@@ -1,6 +1,6 @@
 {
   "name": "dilon-zap",
-  "version": "1.124.6",
+  "version": "1.124.7",
   "private": true,
   "workspaces": [
     "apps/*",
