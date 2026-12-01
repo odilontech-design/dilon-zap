@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@dilon-zap/db";
 import { requireUser } from "@/lib/session";
 import { filtroDoInbox, trechosDaBusca } from "@/lib/filtro-inbox";
+import { previaDaMensagem } from "@/lib/previa-da-mensagem";
 
 const VALID_STATUS = ["OPEN", "PENDING", "RESOLVED"] as const;
 
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
       messages: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { body: true, direction: true, createdAt: true },
+        select: { body: true, direction: true, createdAt: true, mediaType: true, mediaFileName: true },
       },
       _count: { select: { messages: { where: { direction: "INBOUND", readAt: null } } } },
     },
@@ -67,7 +68,12 @@ export async function GET(req: Request) {
     ({ _count, messages, assignedToId, assignedAt, assignmentSeenAt, assignedBy, ...c }) => ({
       ...c,
       ...(trechos.has(c.id) ? { trechoDaBusca: trechos.get(c.id) } : {}),
-      messages: messages.map((m) => ({ ...m, body: m.body.slice(0, PREVIEW_MAX) })),
+      // Mídia sem legenda vira "🎤 Áudio", "📷 Imagem"...: sem isso a linha ficava em branco. O tipo não vai pro cliente,
+      // só o texto da prévia já pronto.
+      messages: messages.map(({ mediaType, mediaFileName, ...m }) => ({
+        ...m,
+        body: previaDaMensagem(m.body, mediaType, mediaFileName).slice(0, PREVIEW_MAX),
+      })),
       unreadCount: _count.messages,
       // "Passaram esta conversa pra mim e eu ainda não abri". Calculado aqui
       // porque a regra (é minha + tem transferência + ainda não vi) só faz
