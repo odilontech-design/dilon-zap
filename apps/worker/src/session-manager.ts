@@ -40,6 +40,7 @@ import {
 } from "./grupos";
 
 import { novaDiag, registrarPacote, registrarUpsert, resumir, type DiagSessao } from "./diagnostico-recebimento";
+import { ehMarcadorDeMidia, escolherMidiasParaBaixar, PAUSA_ENTRE_DOWNLOADS_MS } from "./midia-do-historico";
 
 const logger = pino({ level: process.env.LOG_LEVEL ?? "warn" });
 
@@ -985,7 +986,10 @@ function comPrefixoDeStatus(m: proto.IMessage, texto: string): string {
 // e o histórico passa pelo type guard de `candidates`).
 async function extractInboundContent(
   msg: WAMessage,
-  socket: ReturnType<typeof makeWASocket>
+  socket: ReturnType<typeof makeWASocket>,
+  // Histórico antigo: se o arquivo já expirou no servidor, desiste em vez de pedir ao WhatsApp que o reenvie
+  // (essa é uma consulta no socket; em lote, é o que derrubou a Believe em 17/08).
+  semPedirReenvio = false
 ): Promise<{ text: string; media?: InboundMedia; quotedWaMessageId?: string; contatoVcard?: string } | null> {
   // Desembrulha antes de olhar o tipo: PDF/arquivo enviado COM legenda chega
   // dentro de documentWithCaptionMessage (e o mesmo vale pra mensagem
@@ -997,7 +1001,14 @@ async function extractInboundContent(
 
   const plainText = m.conversation ?? m.extendedTextMessage?.text ?? "";
   const quotedWaMessageId = getQuotedWaMessageId(m);
-  const downloadOpts = { logger, reuploadRequest: socket.updateMediaMessage };
+  const downloadOpts = {
+    logger,
+    reuploadRequest: semPedirReenvio
+      ? async (): Promise<WAMessage> => {
+          throw new Error("arquivo expirado no WhatsApp (histórico não pede reenvio)");
+        }
+      : socket.updateMediaMessage,
+  };
 
   if (m.audioMessage) {
     const buffer = (await downloadMediaMessage(msg, "buffer", {}, downloadOpts)) as Buffer;
@@ -1908,10 +1919,11 @@ async function carregarAtendimento(tenantId: string) {
   return dados;
 }
 
-// Importa o histórico que o WhatsApp manda ao parear/reconectar. Fase 0: só
+// Importa o histórico que o WhatsApp manda ao parear/reconectar. Entra só
 // texto/legenda — baixar mídia de centenas de mensagens antigas de uma vez
 // pesaria demais no R2 e na API do WhatsApp, então mídia histórica entra
-// como um placeholder ("[imagem]" etc.) em vez do arquivo de verdade.
+// como um placeholder ("[imagem]" etc.). Só os arquivos das últimas 48 h são
+// baixados depois, em segundo plano e com limites (baixarMidiaDoHistorico).
 // Conversa importada nasce RESOLVED (é histórico, não fila de atendimento);
 // volta pra Ativos sozinha assim que o cliente manda mensagem nova de verdade.
 async function importHistoricalMessages(
@@ -2044,6 +2056,15 @@ async function importHistoricalMessages(
 
   await prisma.message.createMany({ data: rows, skipDuplicates: true });
 
+  // Os arquivos recentes (48 h) vêm em segundo plano, um de cada vez; o resto fica como marcador de texto.
+  void baixarMidiaDoHistorico(
+    sessionId,
+    session.tenantId,
+    fresh,
+    new Map([...conversationByJid].map(([jid, c]) => [jid, c.id])),
+    socket
+  ).catch((err) => logger.warn({ err: String(err) }, "mídia do histórico: falhou"));
+
   const latestByJid = new Map<string, number>();
   for (const msg of fresh) {
     const waJid = msg.key.remoteJid!;
@@ -2057,6 +2078,59 @@ async function importHistoricalMessages(
       data: { lastMessageAt: new Date(ts * 1000) },
     });
   }
+}
+
+// Baixa o arquivo das mensagens recentes importadas do histórico e o liga à linha que a importação criou só com o
+// marcador. Limites em midia-do-historico.ts (48 h, 60 por importação, 20 MB, uma por vez com pausa). Falha de um
+// arquivo (expirado, rede) não para os outros nem a importação: a mensagem continua com o marcador.
+async function baixarMidiaDoHistorico(
+  sessionId: string,
+  tenantId: string,
+  mensagens: WAMessage[],
+  conversaPorJid: Map<string, string>,
+  socket: ReturnType<typeof makeWASocket>
+) {
+  if (!isStorageConfigured()) return;
+  const candidatas = mensagens.map((msg) => {
+    const m = normalizeMessageContent(msg.message);
+    const doc = m?.audioMessage ?? m?.imageMessage ?? m?.videoMessage ?? m?.documentMessage ?? m?.stickerMessage;
+    const tamanho = doc?.fileLength ? Number(doc.fileLength) : null;
+    return { msg, id: msg.key.id as string, timestampSeg: Number(msg.messageTimestamp ?? 0), temMidia: !!doc, tamanhoBytes: tamanho };
+  });
+  const escolhidas = escolherMidiasParaBaixar(candidatas);
+  if (escolhidas.length === 0) return;
+  logger.info({ sessionId: sessionId.slice(0, 8), quantidade: escolhidas.length }, "mídia do histórico: baixando arquivos recentes");
+
+  let baixadas = 0;
+  for (const c of escolhidas) {
+    try {
+      const conteudo = await extractInboundContent(c.msg, socket, true);
+      const midia = conteudo?.media;
+      const conversationId = conversaPorJid.get(c.msg.key.remoteJid!);
+      if (!midia || !conversationId) continue;
+      const key = `${tenantId}/${conversationId}/${randomUUID()}${extensionFromMime(midia.mimeType)}`;
+      await uploadMedia(key, midia.buffer, midia.mimeType);
+      const linha = await prisma.message.findFirst({ where: { sessionId, waMessageId: c.id }, select: { id: true, body: true } });
+      if (!linha) continue;
+      await prisma.message.update({
+        where: { id: linha.id },
+        data: {
+          mediaType: midia.type,
+          mediaKey: key,
+          mediaMimeType: midia.mimeType,
+          mediaFileName: midia.fileName,
+          mediaDurationSeconds: midia.durationSeconds,
+          // O marcador ("[áudio]") só existia para a mensagem não ficar vazia; com o arquivo ele sobra.
+          ...(ehMarcadorDeMidia(linha.body) ? { body: "" } : {}),
+        },
+      });
+      baixadas++;
+    } catch (err) {
+      logger.warn({ waMessageId: c.id, err: String(err) }, "mídia do histórico: arquivo não baixou (fica o marcador)");
+    }
+    await new Promise((r) => setTimeout(r, PAUSA_ENTRE_DOWNLOADS_MS));
+  }
+  logger.info({ sessionId: sessionId.slice(0, 8), baixadas, tentadas: escolhidas.length }, "mídia do histórico: fim");
 }
 
 function extractHistoricalText(msg: proto.IWebMessageInfo): string {
