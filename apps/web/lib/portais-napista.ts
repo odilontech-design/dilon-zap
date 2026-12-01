@@ -1,4 +1,5 @@
 import { prisma } from "@dilon-zap/db";
+import { enderecoPublicoDoNapista } from "@/lib/grade-portais-filtros";
 import {
   SessaoNapista,
   appNapistaDoAmbiente,
@@ -312,7 +313,7 @@ export async function detalheDoAnuncioNapista(tenantId: string, veiculoId: strin
     placa: texto(r?.plate),
     fotos: Array.isArray(r?.photos) ? r.photos.length : 0,
     atualizadoEm: texto(r?.updatedDate),
-    enderecoPublico: enderecoPublicoDoAnuncio(r),
+    enderecoPublico: enderecoPublicoDoAnuncio(r) ?? (ambienteDoNapista() === "production" ? enderecoPublicoDoNapista(pub.idExterno) : null),
     campos: r && typeof r === "object" ? Object.keys(r).slice(0, 40) : [],
     /** Os dados brutos do NaPista (enxutos): o anúncio, o item na lista e a loja. Para achar o que o NaPista devolve de endereço público. */
     diagnostico: enxugarParaDiagnostico({ anuncio: r, itemNaLista: await s.ofertaNaListaBruta(pub.idExterno).catch((e) => `erro: ${e instanceof Error ? e.message : e}`), loja: await s.lojaBruta().catch(() => null) }),
