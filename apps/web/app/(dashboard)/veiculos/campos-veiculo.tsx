@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { CampoDinheiro, brl, campo, fetcher, rotulo } from "./comum";
 import { CARACTERISTICAS, CARROCERIAS, OPCIONAIS, idDoYoutube, qualidadeDoAnuncio } from "@/lib/veiculos-cadastro";
@@ -261,6 +261,18 @@ export function CamposVeiculo({
   const [fipeAberta, setFipeAberta] = useState(false);
   const [placaBusca, setPlacaBusca] = useState<{ texto: string; erro?: boolean } | null>(null);
   const [buscandoPlaca, setBuscandoPlaca] = useState(false);
+  // Busca sozinha quando a placa fica completa (7 caracteres no formato certo) e a ficha ainda não tem marca nem modelo.
+  // Uma vez por placa digitada, e para de tentar se a conta não tem provedor. O botão continua valendo para refazer.
+  const ultimaAutomatica = useRef<string | null>(null);
+  const semProvedor = useRef(false);
+  const placaLimpa = f.placa.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  useEffect(() => {
+    if (!gerencia || semProvedor.current || ultimaAutomatica.current === placaLimpa) return;
+    if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(placaLimpa) || f.marca.trim() || f.modelo.trim()) return;
+    ultimaAutomatica.current = placaLimpa;
+    void buscarPelaPlaca();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placaLimpa]);
   /** Preenche a ficha com o que o provedor sabe da placa (só o que ele trouxe; km, preço e opcionais ficam como estão). */
   async function buscarPelaPlaca() {
     setPlacaBusca(null);
@@ -268,7 +280,10 @@ export function CamposVeiculo({
     try {
       const r = await fetch(`/api/veiculos/placa?placa=${encodeURIComponent(f.placa)}`);
       const j = await r.json().catch(() => null);
-      if (!r.ok) return setPlacaBusca({ texto: j?.error ?? "Não foi possível consultar a placa.", erro: true });
+      if (!r.ok) {
+        if (r.status === 501) semProvedor.current = true;
+        return setPlacaBusca({ texto: j?.error ?? "Não foi possível consultar a placa.", erro: true });
+      }
       const d = j.dados as { marca?: string; modelo?: string; versao?: string; anoFabricacao?: number; anoModelo?: number; cor?: string; combustivel?: string; cambio?: string; portas?: number; chassi?: string; renavam?: string; codigoFipe?: string };
       set({
         ...(d.marca ? { marca: d.marca } : {}),
