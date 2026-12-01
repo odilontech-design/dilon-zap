@@ -336,6 +336,13 @@ export async function startSession(sessionId: string) {
       // Pede o histórico mais completo que o WhatsApp aceitar mandar no
       // pareamento — só faz efeito num QR novo, não numa sessão já pareada.
       syncFullHistory: true,
+      // Status (os "stories") de TODOS os contatos: o Baileys decifra, confirma e pede reenvio de cada um. Na Hemoderi (muitos
+      // contatos) isso virava, de manhã, milhares de consultas e confirmações por minuto: a memória do worker estourou
+      // ("JavaScript heap out of memory", 01/12 09h06) e o WhatsApp respondeu com stream:error nas confirmações de Status
+      // (09h56), derrubando as sessões de todas as empresas juntas. Ignorando status@broadcast o Baileys só responde que não
+      // tratou e não faz nada disso. Perde-se só o anel verde de "tem Status novo" no avatar; conversa, mídia e resposta a
+      // um Status (que chega pelo contato, não por status@broadcast) seguem iguais.
+      shouldIgnoreJid: (jid) => jid === "status@broadcast",
       // Quando o aparelho do cliente não consegue decifrar uma mensagem nossa,
       // ele pede reenvio. O Baileys procura a original primeiro no cache em
       // memória e, se não achar, chama este gancho. Sem implementá-lo o
