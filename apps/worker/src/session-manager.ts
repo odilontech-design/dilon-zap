@@ -126,6 +126,19 @@ export function getSocketForSession(sessionId: string) {
 }
 
 /**
+ * Derruba SÓ a conexão desta linha e deixa o fluxo normal reabrir (o mesmo caminho de quando o WhatsApp a derruba),
+ * sem sair da conta (nada de logout, o QR continua valendo) e sem reiniciar o worker, que mexeria em todas as empresas.
+ * Existe porque, em 01/12, uma sessão (Hemoderi) ficava conectada mas surda e a única saída era reler o QR.
+ */
+export function reconectarSessao(sessionId: string): { ok: boolean; reason?: string } {
+  const socket = activeSessions.get(sessionId)?.socket;
+  if (!socket) return { ok: false, reason: "sem conexão ativa" };
+  logger.warn({ sessao: sessionId.slice(0, 8) }, "reconexão manual pedida: derrubando só esta conexão");
+  socket.end(new Error("reconexão manual"));
+  return { ok: true };
+}
+
+/**
  * Marca como lidas, NO WHATSAPP do aparelho conectado, mensagens que a equipe
  * leu no Dilon Zap. Sem isto, abrir a conversa aqui zerava o contador só do
  * sistema e o celular continuava mostrando tudo como não lido — a
@@ -455,6 +468,15 @@ export async function startSession(sessionId: string) {
       return (emitOriginal as (...a: unknown[]) => boolean)(evento, ...args);
     };
   }
+
+  // A fase em que o WhatsApp entrega o que ficou pendente enquanto estávamos fora. O Baileys loga isso em nível info,
+  // que o nosso filtro de log descarta; sem ela não dá para saber se uma sessão surda está presa nesta fase.
+  socket.ws.on("CB:ib,,offline_preview", (no: unknown) =>
+    logger.info({ sessao: sessionId.slice(0, 8), no }, "diag: WhatsApp avisou que há mensagens pendentes (offline_preview)")
+  );
+  socket.ws.on("CB:ib,,offline", (no: unknown) =>
+    logger.info({ sessao: sessionId.slice(0, 8), no }, "diag: WhatsApp terminou de entregar as pendentes (offline)")
+  );
 
   // Quando o WhatsApp derruba a conexão por erro de stream, registra QUAL sessão e quando (o log do Baileys não diz),
   // para ligar a queda ao Status que a antecedeu.

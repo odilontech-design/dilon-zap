@@ -13,6 +13,7 @@ import {
   buscarHistoricoDeGrupo,
   atualizarParticipantesDoGrupo,
   diagnosticoDasSessoes,
+  reconectarSessao,
 } from "./session-manager";
 import { consultarPresenca } from "./presenca";
 
@@ -48,6 +49,22 @@ export function startInternalServer() {
 
     if (req.method === "POST" && req.url === "/internal/disconnect") {
       handleDisconnect(req, res);
+      return;
+    }
+
+    // Reconecta UMA linha (sem logout, sem QR). Corpo: {"sessionId": "..."}.
+    if (req.method === "POST" && req.url === "/internal/reconectar") {
+      let corpo = "";
+      req.on("data", (c) => (corpo += c));
+      req.on("end", () => {
+        try {
+          const { sessionId } = JSON.parse(corpo) as { sessionId?: string };
+          const r = sessionId ? reconectarSessao(sessionId) : { ok: false, reason: "sessionId é obrigatório" };
+          res.writeHead(r.ok ? 200 : 400, { "Content-Type": "application/json" }).end(JSON.stringify(r));
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: false, reason: "JSON inválido" }));
+        }
+      });
       return;
     }
 
