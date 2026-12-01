@@ -39,6 +39,8 @@ import {
   type ParticipanteBruto,
 } from "./grupos";
 
+import { novaDiag, registrarPacote, registrarUpsert, resumir, type DiagSessao } from "./diagnostico-recebimento";
+
 const logger = pino({ level: process.env.LOG_LEVEL ?? "warn" });
 
 // O Baileys recebe um logger separado e filtrado — ver baileys-logger.ts. Sem
@@ -58,6 +60,22 @@ type ActiveSession = {
   wakeOutbox?: () => void;
 };
 const activeSessions = new Map<string, ActiveSession>();
+
+// Contadores de recebimento por sessão (ver diagnostico-recebimento.ts). Só leitura: não muda o que o worker faz.
+const diagnosticos = new Map<string, DiagSessao>();
+
+/** O retrato de recebimento de cada sessão ativa: o que chega do WhatsApp e o que o Baileys entrega ao nosso código. */
+export function diagnosticoDasSessoes() {
+  const agora = Date.now();
+  return [...diagnosticos.values()].map((d) => resumir(d, agora));
+}
+
+// A cada 5 minutos, uma linha por sessão no log: sobrevive à conversa e mostra, depois, se a sessão ficou muda.
+setInterval(() => {
+  for (const r of diagnosticoDasSessoes()) {
+    console.log(`[diagnostico] sessao=${r.sessao} noArHaMin=${r.noArHaMin} pacotes=${r.pacotes} msgIndividual=${r.mensagensPorOrigem.individual} msgGrupo=${r.mensagensPorOrigem.grupo} msgStatus=${r.mensagensPorOrigem.status} ultimaMsgHaMin=${r.ultimaMensagemHaMin} ultimoReciboHaMin=${r.ultimoReciboHaMin} upserts=${JSON.stringify(r.upserts)} ultimoUpsertHaMin=${r.ultimoUpsertHaMin}`);
+  }
+}, 5 * 60_000).unref();
 
 // A fila de saída é consultada em ritmo adaptativo: 1s logo depois de mandar
 // alguma coisa (rajada de mensagens do atendente sai sem atraso perceptível),
@@ -408,6 +426,12 @@ export async function startSession(sessionId: string) {
     return;
   }
   entry.socket = socket;
+
+  // Diagnóstico de recebimento (só conta; não interfere em nada).
+  const diag = novaDiag(sessionId, entry.tenantId);
+  diagnosticos.set(sessionId, diag);
+  socket.ws.on("frame", (frame: unknown) => registrarPacote(diag, frame));
+  socket.ev.on("messages.upsert", ({ type, messages }) => registrarUpsert(diag, type, messages.length));
 
   socket.ev.on("connection.update", async (update) => {
     const { connection, qr, lastDisconnect } = update;

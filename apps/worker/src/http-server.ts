@@ -12,6 +12,7 @@ import {
   sincronizarGrupos,
   buscarHistoricoDeGrupo,
   atualizarParticipantesDoGrupo,
+  diagnosticoDasSessoes,
 } from "./session-manager";
 import { consultarPresenca } from "./presenca";
 
@@ -97,6 +98,12 @@ export function startInternalServer() {
 
     if (req.method === "POST" && req.url === "/internal/groups/participants") {
       handleGroupParticipants(req, res);
+      return;
+    }
+
+    // Diagnóstico de recebimento: o que cada sessão recebe do WhatsApp (só leitura, sem conteúdo de mensagem).
+    if (req.method === "GET" && req.url === "/internal/diagnostico") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(diagnosticoDasSessoes(), null, 2));
       return;
     }
 
