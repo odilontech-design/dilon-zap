@@ -40,6 +40,7 @@ import {
 } from "./grupos";
 
 import { novaDiag, registrarPacote, registrarUpsert, resumir, type DiagSessao } from "./diagnostico-recebimento";
+import { ackDeStatus } from "./ack-de-status";
 
 const logger = pino({ level: process.env.LOG_LEVEL ?? "warn" });
 
@@ -444,6 +445,20 @@ export async function startSession(sessionId: string) {
   const diag = novaDiag(sessionId, entry.tenantId);
   diagnosticos.set(sessionId, diag);
   socket.ws.on("frame", (frame: unknown) => registrarPacote(diag, frame));
+
+  // O Baileys não confirma os pacotes de Status (tag "status"); o WhatsApp para de entregar tudo quando a janela de
+  // pacotes sem confirmação enche (~100) e derruba a conexão de tempos em tempos. Ver ack-de-status.ts.
+  let statusConfirmados = 0;
+  socket.ws.on("frame", (frame: unknown) => {
+    const ack = ackDeStatus(frame);
+    if (!ack) return;
+    statusConfirmados++;
+    if (statusConfirmados <= 2) {
+      // Só os atributos (sem conteúdo), para conferir o formato real do pacote na primeira vez.
+      logger.warn({ sessao: sessionId.slice(0, 8), recebido: (frame as { attrs?: unknown }).attrs, ack: ack.attrs }, "diag: confirmando pacote de Status");
+    }
+    socket!.sendNode(ack).catch((err) => logger.warn({ err: String(err) }, "ack de pacote Status falhou"));
+  });
   socket.ev.on("messages.upsert", ({ type, messages }) => registrarUpsert(diag, type, messages.length));
 
   // 01/12: com o shouldIgnoreJid, o Baileys responde a cada Status (status@broadcast) com um NACK (erro 500) e o WhatsApp
@@ -472,10 +487,10 @@ export async function startSession(sessionId: string) {
   // A fase em que o WhatsApp entrega o que ficou pendente enquanto estávamos fora. O Baileys loga isso em nível info,
   // que o nosso filtro de log descarta; sem ela não dá para saber se uma sessão surda está presa nesta fase.
   socket.ws.on("CB:ib,,offline_preview", (no: unknown) =>
-    logger.info({ sessao: sessionId.slice(0, 8), no }, "diag: WhatsApp avisou que há mensagens pendentes (offline_preview)")
+    logger.warn({ sessao: sessionId.slice(0, 8), no }, "diag: WhatsApp avisou que há mensagens pendentes (offline_preview)")
   );
   socket.ws.on("CB:ib,,offline", (no: unknown) =>
-    logger.info({ sessao: sessionId.slice(0, 8), no }, "diag: WhatsApp terminou de entregar as pendentes (offline)")
+    logger.warn({ sessao: sessionId.slice(0, 8), no }, "diag: WhatsApp terminou de entregar as pendentes (offline)")
   );
 
   // Quando o WhatsApp derruba a conexão por erro de stream, registra QUAL sessão e quando (o log do Baileys não diz),
