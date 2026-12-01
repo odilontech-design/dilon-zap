@@ -433,6 +433,39 @@ export async function startSession(sessionId: string) {
   socket.ws.on("frame", (frame: unknown) => registrarPacote(diag, frame));
   socket.ev.on("messages.upsert", ({ type, messages }) => registrarUpsert(diag, type, messages.length));
 
+  // 01/12: com o shouldIgnoreJid, o Baileys responde a cada Status (status@broadcast) com um NACK (erro 500) e o WhatsApp
+  // reagiu derrubando a conexão ("stream:error" com ack class=status type=media), de 10 em 10 minutos; cada queda
+  // reconecta a sessão e ela fica surda por um tempo (a Hemoderi nunca voltou sem ler o QR). Aqui o Status é tirado do
+  // caminho ANTES do Baileys e confirmado com um ACK comum, como se tivesse sido tratado, sem nenhum erro e sem
+  // decifrar nem baixar nada. WHATSAPP_STATUS_NACK=1 volta ao comportamento anterior (NACK pelo shouldIgnoreJid).
+  if (process.env.WHATSAPP_STATUS_NACK !== "1") {
+    const emitOriginal = socket.ws.emit.bind(socket.ws);
+    (socket.ws as unknown as { emit: (...args: unknown[]) => boolean }).emit = (evento: unknown, ...args: unknown[]) => {
+      const no = args[0] as { attrs?: Record<string, string> } | undefined;
+      if (evento === "CB:message" && no?.attrs?.from === "status@broadcast" && no.attrs.id) {
+        const meId = socket!.authState.creds.me?.id;
+        const ack: Record<string, string> = { id: no.attrs.id, to: "status@broadcast", class: "message" };
+        if (no.attrs.participant) ack.participant = no.attrs.participant;
+        if (no.attrs.recipient) ack.recipient = no.attrs.recipient;
+        if (no.attrs.type) ack.type = no.attrs.type;
+        if (meId) ack.from = meId;
+        socket!.sendNode({ tag: "ack", attrs: ack }).catch((err) => logger.warn({ err: String(err) }, "ack de Status falhou"));
+        return true;
+      }
+      return (emitOriginal as (...a: unknown[]) => boolean)(evento, ...args);
+    };
+  }
+
+  // Quando o WhatsApp derruba a conexão por erro de stream, registra QUAL sessão e quando (o log do Baileys não diz),
+  // para ligar a queda ao Status que a antecedeu.
+  socket.ws.on("CB:stream:error", (no: unknown) => {
+    const d = resumir(diag);
+    logger.error(
+      { sessao: d.sessao, tenantId: d.tenantId, noArHaMin: d.noArHaMin, statusRecebidos: d.mensagensPorOrigem.status, no },
+      "diag: stream:error recebido do WhatsApp"
+    );
+  });
+
   socket.ev.on("connection.update", async (update) => {
     const { connection, qr, lastDisconnect } = update;
 
