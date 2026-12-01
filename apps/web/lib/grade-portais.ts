@@ -2,6 +2,7 @@ import { prisma } from "@dilon-zap/db";
 import { nomeDoVeiculo } from "@/lib/veiculos-regras";
 import { NOME_PORTAL } from "@/lib/relatorios-veiculos";
 import { baseDoSite, linkDoCarro } from "@/lib/vitrine";
+import { ambienteDoNapista } from "@dilon-zap/portais";
 import { urlDoAnuncio, type AnuncioDaGrade, type CarroDaGrade } from "@/lib/grade-portais-filtros";
 
 export type { AnuncioDaGrade, CarroDaGrade };
@@ -16,6 +17,7 @@ export const PORTAIS_DA_GRADE = ["WEBMOTORS", "MOBIAUTO", "NAPISTA", "MERCADO_LI
 export type PortalDaGrade = (typeof PORTAIS_DA_GRADE)[number];
 
 export async function gradeDePortais(tenantId: string) {
+  const napistaEmProducao = ambienteDoNapista() === "production";
   const [loja, contas, carros] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true, veiculosConfig: { select: { vitrineAtiva: true, mostrarReservados: true, dominio: true } } } }),
     prisma.portalConta.findMany({ where: { tenantId, portal: { in: [...PORTAIS_DA_GRADE] } }, select: { portal: true, status: true } }),
@@ -80,7 +82,7 @@ export async function gradeDePortais(tenantId: string) {
         anuncios: Object.fromEntries(
           portais.map((p) => {
             const pub = c.publicacoes.find((x) => x.portal === p.portal);
-            return [p.portal, pub ? ({ ativo: pub.ativo, status: pub.status, url: urlDoAnuncio(p.portal, pub), erro: pub.erro, plano: pub.plano } satisfies AnuncioDaGrade) : null];
+            return [p.portal, pub ? ({ ativo: pub.ativo, status: pub.status, url: urlDoAnuncio(p.portal, pub, { napistaEmProducao }), erro: pub.erro, plano: pub.plano } satisfies AnuncioDaGrade) : null];
           }),
         ) as Record<string, AnuncioDaGrade | null>,
       }),

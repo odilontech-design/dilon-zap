@@ -1,6 +1,6 @@
 // Busca, filtros e ordenação da grade de anúncios. Puro: sem banco.
 // Rodar com: npx tsx --tsconfig tsconfig.json lib/grade-portais-filtros.test-manual.ts
-import { classeDosDias, contagemPorFiltro, filtrarEOrdenar, urlDoAnuncio, type CarroDaGrade } from "./grade-portais-filtros";
+import { classeDosDias, contagemPorFiltro, enderecoPublicoDoNapista, filtrarEOrdenar, urlDoAnuncio, type CarroDaGrade } from "./grade-portais-filtros";
 
 let falhas = 0;
 function checa(nome: string, obtido: unknown, esperado: unknown) {
@@ -44,6 +44,11 @@ checa("faixas de dias", [classeDosDias(30), classeDosDias(61), classeDosDias(91)
 
 checa("o endereço que o portal devolveu vale", urlDoAnuncio("WEBMOTORS", { ativo: true, status: "PUBLICADO", url: "https://w/1", idExterno: "9" }), "https://w/1");
 checa("NaPista: sem endereço devolvido, não há link por palpite", urlDoAnuncio("NAPISTA", { ativo: true, status: "PUBLICADO", url: null, idExterno: "eed79ff2" }), null);
+const UUID_X = "eed79ff2-1b2c-4d3e-8f40-0123456789ab";
+checa("NaPista em produção: napista.com.br/anuncios/{UUID}", urlDoAnuncio("NAPISTA", { ativo: true, status: "PUBLICADO", url: null, idExterno: UUID_X }, { napistaEmProducao: true }), `https://napista.com.br/anuncios/${UUID_X}`);
+checa("NaPista em testes: sem link (dá 'não encontramos')", urlDoAnuncio("NAPISTA", { ativo: true, status: "PUBLICADO", url: null, idExterno: UUID_X }, { napistaEmProducao: false }), null);
+checa("NaPista: código que não é UUID não vira link", [enderecoPublicoDoNapista("of-1"), enderecoPublicoDoNapista(null)], [null, null]);
+checa("outros portais não ganham link montado", urlDoAnuncio("WEBMOTORS", { ativo: true, status: "PUBLICADO", url: null, idExterno: UUID_X }, { napistaEmProducao: true }), null);
 checa("não publicado ou desligado: sem link", [urlDoAnuncio("WEBMOTORS", { ativo: true, status: "ERRO", url: "https://w/1", idExterno: "x" }), urlDoAnuncio("WEBMOTORS", { ativo: false, status: "PUBLICADO", url: "https://w/1", idExterno: "x" })], [null, null]);
 
 if (falhas) {

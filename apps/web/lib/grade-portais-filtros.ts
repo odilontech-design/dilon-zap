@@ -111,13 +111,22 @@ export function classeDosDias(dias: number): "normal" | "atencao" | "parado" {
   return dias > 90 ? "parado" : dias > 60 ? "atencao" : "normal";
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Endereço público de um anúncio do NaPista: napista.com.br/anuncios/{UUID} (confirmado pelo NaPista em 12/2026). Null se o código não é um UUID. */
+export function enderecoPublicoDoNapista(idExterno: string | null | undefined): string | null {
+  return idExterno && UUID.test(idExterno) ? `https://napista.com.br/anuncios/${idExterno}` : null;
+}
+
 /**
- * O endereço do anúncio no portal, para "Ver anúncio": só o que o portal devolveu. No NaPista o código do anúncio na API
- * NÃO é o da página pública (testado: o endereço montado com ele deu "não encontramos"), então não montamos link por palpite;
- * a conferência de cada anúncio usa o botão "Conferir no NaPista".
+ * O endereço do anúncio no portal, para "Ver anúncio". Vale o que o portal devolveu. No NaPista, só em PRODUÇÃO, o código
+ * do anúncio na API (UUID) é o da página pública. No ambiente de testes do NaPista esse endereço dá "não encontramos"
+ * (testado), então lá não montamos link.
  */
-export function urlDoAnuncio(_portal: string, pub: { ativo: boolean; status: string; url: string | null; idExterno: string | null }): string | null {
-  return pub.ativo && pub.status === "PUBLICADO" && pub.url ? pub.url : null;
+export function urlDoAnuncio(portal: string, pub: { ativo: boolean; status: string; url: string | null; idExterno: string | null }, opcoes: { napistaEmProducao?: boolean } = {}): string | null {
+  if (!pub.ativo || pub.status !== "PUBLICADO") return null;
+  if (pub.url) return pub.url;
+  return portal === "NAPISTA" && opcoes.napistaEmProducao ? enderecoPublicoDoNapista(pub.idExterno) : null;
 }
 
 /**
