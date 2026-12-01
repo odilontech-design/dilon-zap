@@ -99,11 +99,15 @@ function anosDoTexto(t: string): [number, number] | null {
   return [a, b];
 }
 
-/** O valor de "<li><span>Rótulo</span><p>Valor</p></li>" de um bloco. */
+/**
+ * O valor de uma especificação do carro num bloco. Dois layouts do AutoCerto: o antigo ("<span>Rótulo</span><p>Valor</p>")
+ * e o de dezembro/2026 ("<small>Rótulo</small><strong>Valor</strong>").
+ */
 function especificacao(bloco: string, rotulo: string): string | null {
-  const re = new RegExp(`<span>\\s*${rotulo}\\s*</span>\\s*<p>([\\s\\S]*?)</p>`, "i");
-  const m = bloco.match(re);
-  return m ? texto(m[1]) || null : null;
+  const antigo = bloco.match(new RegExp(`<span>\\s*${rotulo}\\s*</span>\\s*<p>([\\s\\S]*?)</p>`, "i"));
+  if (antigo) return texto(antigo[1]) || null;
+  const novo = bloco.match(new RegExp(`<small>\\s*${rotulo}\\s*</small>\\s*<strong>([\\s\\S]*?)</strong>`, "i"));
+  return novo ? texto(novo[1]) || null : null;
 }
 
 export function lerListaDoSite(html: string, baseUrl: string): { cards: CardDoSite[]; ignorados: number } {
@@ -115,7 +119,11 @@ export function lerListaDoSite(html: string, baseUrl: string): { cards: CardDoSi
   for (const b of blocos) {
     const link = b.match(/href="([^"]*Veiculo\/[^"]+\/(\d+)\/detalhes)"/i);
     const titulo = b.match(/<h4[^>]*result-item-title[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
-    if (!link || !titulo) {
+    // Layout novo: marca e modelo em elementos próprios e a versão no subtítulo.
+    const novoModelo = b.match(/class="vehicle-brand-model"[^>]*>([\s\S]*?)<\/strong>/i);
+    const novaMarca = b.match(/class="vehicle-brand-name"[^>]*>([\s\S]*?)<\/small>/i);
+    const novaVersao = b.match(/<h4[^>]*result-item-sub-title[^>]*>([\s\S]*?)<\/h4>/i);
+    if (!link || (!titulo && !(novoModelo && novaMarca))) {
       ignorados++;
       continue;
     }
@@ -123,9 +131,18 @@ export function lerListaDoSite(html: string, baseUrl: string): { cards: CardDoSi
     if (vistos.has(siteId)) continue;
     vistos.add(siteId);
 
-    const versaoMatch = titulo[1].match(/<span[^>]*versaoVeiculo[^>]*>([\s\S]*?)<\/span>/i);
-    const versao = versaoMatch ? texto(versaoMatch[1]) || null : null;
-    const mm = separarMarcaModelo(texto(titulo[1].replace(/<span[\s\S]*?<\/span>/gi, "")), marcas);
+    let versao: string | null;
+    let mm: { marca: string; modelo: string } | null;
+    if (titulo) {
+      const versaoMatch = titulo[1].match(/<span[^>]*versaoVeiculo[^>]*>([\s\S]*?)<\/span>/i);
+      versao = versaoMatch ? texto(versaoMatch[1]) || null : null;
+      mm = separarMarcaModelo(texto(titulo[1].replace(/<span[\s\S]*?<\/span>/gi, "")), marcas);
+    } else {
+      versao = novaVersao ? texto(novaVersao[1]) || null : null;
+      const marca = texto(novaMarca![1]);
+      const modelo = texto(novoModelo![1]);
+      mm = marca && modelo ? { marca, modelo } : null;
+    }
     const anos = anosDoTexto(especificacao(b, "Ano") ?? "");
     if (!mm || !anos) {
       ignorados++;
@@ -148,7 +165,7 @@ export function lerListaDoSite(html: string, baseUrl: string): { cards: CardDoSi
       precoCents: preco ? lerPrecoDoSite(texto(preco[1])) : 0,
       cor: especificacao(b, "Cor"),
       cambio: especificacao(b, "Câmbio"),
-      combustivel: combustivel ? texto(combustivel[1]) || null : null,
+      combustivel: combustivel ? texto(combustivel[1]) || null : especificacao(b, "Combust[ií]vel"),
       capa: capa ? new URL(capa[1], baseUrl).toString() : null,
     });
   }
@@ -157,7 +174,10 @@ export function lerListaDoSite(html: string, baseUrl: string): { cards: CardDoSi
 
 /** Os itens de uma lista com título ("<strong>Opcionais</strong><ul>…"). */
 function itensDaLista(html: string, rotulo: string): string[] {
-  const bloco = html.match(new RegExp(`<strong>\\s*${rotulo}\\s*</strong>\\s*<ul[^>]*>([\\s\\S]*?)</ul>`, "i"));
+  // Layout antigo: "<strong>Opcionais</strong><ul>". Novo: "<h3>Opcionais</h3></div><ul class="vd-feature-grid">".
+  const bloco =
+    html.match(new RegExp(`<strong>\\s*${rotulo}\\s*</strong>\\s*<ul[^>]*>([\\s\\S]*?)</ul>`, "i")) ??
+    html.match(new RegExp(`<h3[^>]*>\\s*${rotulo}\\s*</h3>\\s*</div>\\s*<ul[^>]*>([\\s\\S]*?)</ul>`, "i"));
   if (!bloco) return [];
   return [...bloco[1].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => texto(m[1]).slice(0, 60)).filter(Boolean);
 }
