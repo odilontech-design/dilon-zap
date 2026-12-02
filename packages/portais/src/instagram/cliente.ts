@@ -8,10 +8,22 @@
  * por variável de ambiente, o que permite testar contra um servidor falso.
  */
 
-const oauth = () => (process.env.INSTAGRAM_OAUTH_URL ?? "https://www.instagram.com").replace(/\/$/, "");
-const api = () => (process.env.INSTAGRAM_API_URL ?? "https://api.instagram.com").replace(/\/$/, "");
-const graph = () => (process.env.INSTAGRAM_GRAPH_URL ?? "https://graph.instagram.com").replace(/\/$/, "");
+/**
+ * Dois jeitos de a Meta liberar o Instagram:
+ *  - "login do Instagram" (instagram_business_*): o dono entra direto no Instagram. A Meta tirou isso dos apps novos.
+ *  - "login unificado" (Login do Facebook para Empresas): o login usa uma CONFIGURAÇÃO (config_id) com a conta do
+ *    Instagram como ativo, e a API é a graph.facebook.com. Liga-se pondo INSTAGRAM_CONFIG_ID no servidor.
+ * Sem INSTAGRAM_CONFIG_ID, tudo segue como antes (login do Instagram).
+ */
+export const configIdInstagram = (): string | null => process.env.INSTAGRAM_CONFIG_ID?.trim() || null;
+export const modoUnificado = () => !!configIdInstagram();
+
+const oauth = () => (process.env.INSTAGRAM_OAUTH_URL ?? (modoUnificado() ? "https://www.facebook.com" : "https://www.instagram.com")).replace(/\/$/, "");
+const api = () => (process.env.INSTAGRAM_API_URL ?? (modoUnificado() ? "https://graph.facebook.com" : "https://api.instagram.com")).replace(/\/$/, "");
+const graph = () => (process.env.INSTAGRAM_GRAPH_URL ?? (modoUnificado() ? "https://graph.facebook.com" : "https://graph.instagram.com")).replace(/\/$/, "");
 const VERSAO = "v21.0";
+/** Token que não vence (usuário do sistema): a renovação diária o ignora. */
+const SEM_VENCIMENTO_MS = 3650 * 86_400_000;
 
 export const ESCOPOS_INSTAGRAM = ["instagram_business_basic", "instagram_business_manage_messages"];
 
@@ -64,12 +76,24 @@ async function chamar<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function urlDeAutorizacaoInstagram(app: AppInstagram, redirectUri: string, state: string): string {
+  const config = configIdInstagram();
+  if (config) {
+    const u = new URLSearchParams({ client_id: app.id, redirect_uri: redirectUri, state, config_id: config, response_type: "code", override_default_response_type: "true" });
+    return `${oauth()}/${VERSAO}/dialog/oauth?${u}`;
+  }
   const q = new URLSearchParams({ client_id: app.id, redirect_uri: redirectUri, response_type: "code", scope: ESCOPOS_INSTAGRAM.join(","), state, enable_fb_login: "0", force_authentication: "1" });
   return `${oauth()}/oauth/authorize?${q}`;
 }
 
 /** O "code" do retorno vira um token de curta duração (1 h) e o id da conta. */
-export async function trocarCodigoInstagram(app: AppInstagram, redirectUri: string, code: string): Promise<{ token: string; userId: string }> {
+export async function trocarCodigoInstagram(app: AppInstagram, redirectUri: string, code: string): Promise<{ token: string; userId: string; expiraEm?: Date }> {
+  if (modoUnificado()) {
+    const q = new URLSearchParams({ client_id: app.id, client_secret: app.segredo, redirect_uri: redirectUri, code });
+    const j = await chamar<{ access_token?: string; expires_in?: number }>(`${api()}/${VERSAO}/oauth/access_token?${q}`);
+    if (!j.access_token) throw new ErroInstagram("A Meta não devolveu o token do login.");
+    // Sem expires_in = token de usuário do sistema, que não vence.
+    return { token: j.access_token, userId: "", expiraEm: j.expires_in ? new Date(Date.now() + j.expires_in * 1000) : undefined };
+  }
   const corpo = new URLSearchParams({ client_id: app.id, client_secret: app.segredo, grant_type: "authorization_code", redirect_uri: redirectUri, code: code.replace(/#_$/, "") });
   const j = await chamar<{ access_token?: string; user_id?: string | number; data?: { access_token: string; user_id: string | number }[] }>(`${api()}/oauth/access_token`, { method: "POST", body: corpo });
   const d = j.data?.[0] ?? j;
@@ -78,7 +102,18 @@ export async function trocarCodigoInstagram(app: AppInstagram, redirectUri: stri
 }
 
 /** Token de curta duração → de longa duração (60 dias). */
-export async function tokenLongoInstagram(app: AppInstagram, tokenCurto: string): Promise<{ token: string; expiraEm: Date }> {
+export async function tokenLongoInstagram(app: AppInstagram, tokenCurto: string, expiraEmDoLogin?: Date): Promise<{ token: string; expiraEm: Date }> {
+  if (modoUnificado()) {
+    if (!expiraEmDoLogin) return { token: tokenCurto, expiraEm: new Date(Date.now() + SEM_VENCIMENTO_MS) };
+    // Token de usuário comum: troca por um de 60 dias. Se a troca falhar, fica o que veio (a loja reconecta quando vencer).
+    try {
+      const q = new URLSearchParams({ grant_type: "fb_exchange_token", client_id: app.id, client_secret: app.segredo, fb_exchange_token: tokenCurto });
+      const j = await chamar<{ access_token: string; expires_in?: number }>(`${api()}/${VERSAO}/oauth/access_token?${q}`);
+      return { token: j.access_token, expiraEm: new Date(Date.now() + (j.expires_in ?? 60 * 86_400) * 1000) };
+    } catch {
+      return { token: tokenCurto, expiraEm: expiraEmDoLogin };
+    }
+  }
   const q = new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: app.segredo, access_token: tokenCurto });
   const j = await chamar<{ access_token: string; expires_in: number }>(`${graph()}/access_token?${q}`);
   return { token: j.access_token, expiraEm: new Date(Date.now() + j.expires_in * 1000) };
@@ -86,6 +121,8 @@ export async function tokenLongoInstagram(app: AppInstagram, tokenCurto: string)
 
 /** Renova o token de longa duração (vale mais 60 dias a partir de agora). */
 export async function renovarTokenInstagram(token: string): Promise<{ token: string; expiraEm: Date }> {
+  // No login unificado não há renovação: o token vence e a loja reconecta (o de usuário do sistema nunca vence).
+  if (modoUnificado()) throw new ErroInstagram("No login unificado a conexão não se renova sozinha: reconecte o Instagram.");
   const q = new URLSearchParams({ grant_type: "ig_refresh_token", access_token: token });
   const j = await chamar<{ access_token: string; expires_in: number }>(`${graph()}/refresh_access_token?${q}`);
   return { token: j.access_token, expiraEm: new Date(Date.now() + j.expires_in * 1000) };
@@ -93,7 +130,26 @@ export async function renovarTokenInstagram(token: string): Promise<{ token: str
 
 export type PerfilInstagram = { id: string; username: string; nome: string | null };
 
-export async function perfilInstagram(token: string): Promise<PerfilInstagram> {
+/**
+ * No login unificado, quais contas do Instagram a pessoa liberou: a Meta devolve em debug_token, em `granular_scopes`,
+ * os ids dos ativos de cada permissão. A primeira conta do Instagram liberada é a da loja.
+ */
+export async function contaDoLoginUnificado(app: AppInstagram, token: string): Promise<string> {
+  const q = new URLSearchParams({ input_token: token, access_token: `${app.id}|${app.segredo}` });
+  const j = await chamar<{ data?: { granular_scopes?: { scope?: string; target_ids?: (string | number)[] }[] } }>(`${graph()}/${VERSAO}/debug_token?${q}`);
+  for (const g of j.data?.granular_scopes ?? []) {
+    if (g.scope?.startsWith("instagram_") && g.target_ids?.length) return String(g.target_ids[0]);
+  }
+  throw new ErroInstagram("O login não liberou nenhuma conta do Instagram. Conecte de novo e, na tela da Meta, marque a conta do Instagram da loja.");
+}
+
+export async function perfilInstagram(token: string, contaId?: string): Promise<PerfilInstagram> {
+  if (modoUnificado()) {
+    if (!contaId) throw new ErroInstagram("Faltou o id da conta do Instagram.");
+    const j = await chamar<{ id?: string; username?: string; name?: string }>(`${graph()}/${VERSAO}/${encodeURIComponent(contaId)}?fields=id,username,name`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!j.username) throw new ErroInstagram("A Meta não devolveu o perfil da conta do Instagram.");
+    return { id: String(j.id ?? contaId), username: j.username, nome: j.name ?? null };
+  }
   const j = await chamar<{ user_id?: string; id?: string; username?: string; name?: string }>(`${graph()}/${VERSAO}/me?fields=user_id,username,name,account_type`, { headers: { Authorization: `Bearer ${token}` } });
   const id = j.user_id ?? j.id;
   if (!id || !j.username) throw new ErroInstagram("O Instagram não devolveu o perfil da conta.");
@@ -111,13 +167,15 @@ export async function perfilDoContatoInstagram(token: string, igsid: string): Pr
 }
 
 /** Pede ao Instagram que mande as mensagens recebidas para o nosso webhook. */
-export async function assinarMensagensInstagram(token: string): Promise<void> {
-  await chamar(`${graph()}/${VERSAO}/me/subscribed_apps?subscribed_fields=messages`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+export async function assinarMensagensInstagram(token: string, contaId?: string): Promise<void> {
+  const quem = modoUnificado() && contaId ? encodeURIComponent(contaId) : "me";
+  await chamar(`${graph()}/${VERSAO}/${quem}/subscribed_apps?subscribed_fields=messages`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
 }
 
 /** Responde uma mensagem direta (só vale até 24 h depois da última mensagem do cliente). */
-export async function enviarTextoInstagram(token: string, igsid: string, texto: string): Promise<{ mid: string }> {
-  const j = await chamar<{ message_id?: string; recipient_id?: string }>(`${graph()}/${VERSAO}/me/messages`, {
+export async function enviarTextoInstagram(token: string, igsid: string, texto: string, contaId?: string): Promise<{ mid: string }> {
+  const quem = modoUnificado() && contaId ? encodeURIComponent(contaId) : "me";
+  const j = await chamar<{ message_id?: string; recipient_id?: string }>(`${graph()}/${VERSAO}/${quem}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ recipient: { id: igsid }, message: { text: texto.slice(0, 1000) } }),

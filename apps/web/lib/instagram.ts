@@ -4,6 +4,8 @@ import {
   appInstagramDoAmbiente,
   assinarEstado,
   assinarMensagensInstagram,
+  contaDoLoginUnificado,
+  modoUnificado,
   assinaturaDoWebhookValida,
   chaveDoAmbiente,
   cifrar,
@@ -52,13 +54,14 @@ export async function concluirConexaoInstagram(code: string, state: string, urlB
   if (!estado || estado.portal !== "INSTAGRAM") return { ok: false, motivo: "invalida" };
   try {
     const curto = await trocarCodigoInstagram(app, urlDeRetornoInstagram(urlBase), code);
-    const longo = await tokenLongoInstagram(app, curto.token);
-    const perfil = await perfilInstagram(longo.token);
+    const longo = await tokenLongoInstagram(app, curto.token, curto.expiraEm);
+    const contaId = modoUnificado() ? await contaDoLoginUnificado(app, longo.token) : undefined;
+    const perfil = await perfilInstagram(longo.token, contaId);
     const dono = await prisma.instagramConta.findUnique({ where: { igUserId: perfil.id }, select: { tenantId: true } });
     if (dono && dono.tenantId !== estado.tenantId) return { ok: false, motivo: "outra-loja" };
     let webhook = false;
     try {
-      await assinarMensagensInstagram(longo.token);
+      await assinarMensagensInstagram(longo.token, perfil.id);
       webhook = true;
     } catch {
       // A conta conecta mesmo assim; o painel mostra que as mensagens novas ainda não chegam.
@@ -76,10 +79,10 @@ export async function desconectarInstagram(tenantId: string) {
   await prisma.instagramConta.updateMany({ where: { tenantId }, data: { status: "DESCONECTADA", accessTokenCripto: "", erro: null } });
 }
 
-async function tokenDaConta(tenantId: string): Promise<{ id: string; token: string } | null> {
+async function tokenDaConta(tenantId: string): Promise<{ id: string; token: string; igUserId: string } | null> {
   const c = await prisma.instagramConta.findUnique({ where: { tenantId } });
   if (!c || c.status === "DESCONECTADA" || !c.accessTokenCripto) return null;
-  return { id: c.id, token: decifrar(c.accessTokenCripto, chave()) };
+  return { id: c.id, token: decifrar(c.accessTokenCripto, chave()), igUserId: c.igUserId };
 }
 
 /** Tira o telefone de uma mensagem ("meu zap é 21 99876-5432"), só se tem DDD e 9 dígitos de celular ou 8 de fixo. */
@@ -184,7 +187,7 @@ export async function responderNoInstagram(tenantId: string, conversaId: string,
   const conta = await tokenDaConta(tenantId);
   if (!conta) return { ok: false, erro: "Instagram desconectado: conecte a conta em Veículos > Instagram.", reconectar: true };
   try {
-    const { mid } = await enviarTextoInstagram(conta.token, conversa.igsid, t);
+    const { mid } = await enviarTextoInstagram(conta.token, conversa.igsid, t, conta.igUserId);
     const agora = new Date();
     await prisma.instagramMensagem.upsert({
       where: { tenantId_mid: { tenantId, mid } },
