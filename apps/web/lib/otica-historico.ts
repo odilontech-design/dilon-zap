@@ -91,6 +91,13 @@ export type ResumoDoHistorico = {
    * parcela os números não fecham, e quem confere contra o Financeiro acha que errou.
    */
   semLancamentoCents: number;
+  /**
+   * Só as OS feitas NO SISTEMA sem conta a receber: isso é falha de lançamento e merece o aviso. A OS do papel sem
+   * lançamento é o normal (o talão antigo já foi pago e conferido fora do sistema), então não entra no aviso: a Ótica
+   * Visuallis reclamou (01/12) que o "sem lançamento" atrapalhava o uso do histórico de talões.
+   */
+  semLancamentoSistema: number;
+  semLancamentoSistemaCents: number;
 };
 
 export function resumirHistorico(ordens: OSDoHistorico[]): ResumoDoHistorico {
@@ -110,6 +117,8 @@ export function resumirHistorico(ordens: OSDoHistorico[]): ResumoDoHistorico {
     entreguesComSaldo: entregues.filter((o) => o.saldoCents > 0).length,
     semLancamento: comValor.filter((o) => o.semLancamento).length,
     semLancamentoCents: comValor.filter((o) => o.semLancamento).reduce((s, o) => s + o.valorCents, 0),
+    semLancamentoSistema: comValor.filter((o) => o.semLancamento && !o.historica).length,
+    semLancamentoSistemaCents: comValor.filter((o) => o.semLancamento && !o.historica).reduce((s, o) => s + o.valorCents, 0),
   };
 }
 

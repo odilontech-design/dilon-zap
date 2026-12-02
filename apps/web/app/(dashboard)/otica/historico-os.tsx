@@ -148,6 +148,79 @@ const DIA_BR = (iso: string) => iso.split("-").reverse().join("/");
  * erra ano e mês, e a OS feita no sistema nasce com a data certa. Quando a data foge da sequência do
  * talão, o sistema avisa e oferece a data provável a um clique (nunca troca sozinho).
  */
+/** O número do talão: link para a OS e, nas do papel, "corrigir" para acertar o que a leitura por IA errou. */
+function CelulaDeNumero({ o, onSalvou }: { o: Linha; onSalvou: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [valor, setValor] = useState(String(o.numero));
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function salvar() {
+    const n = Number(valor);
+    if (!/^\d+$/.test(valor.trim()) || !Number.isInteger(n) || n < 1) return setErro("informe só dígitos");
+    if (n === o.numero) return setAberto(false);
+    setSalvando(true);
+    setErro(null);
+    const r = await fetch(`/api/otica/os/${o.id}/numero`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ numero: n }),
+    });
+    setSalvando(false);
+    if (!r.ok) return setErro(await erroDaResposta(r));
+    setAberto(false);
+    onSalvou();
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Link href={`/otica/os/${o.id}`} className="hover:text-accent">{numeroOS(o.numero)}</Link>
+        {o.historica && !aberto && (
+          <button
+            type="button"
+            onClick={() => {
+              setValor(String(o.numero));
+              setErro(null);
+              setAberto(true);
+            }}
+            className="text-[11px] font-normal text-accent hover:underline"
+            aria-label={`Corrigir o número da OS ${numeroOS(o.numero)}`}
+          >
+            corrigir
+          </button>
+        )}
+      </div>
+      {aberto && (
+        <div className="flex flex-col items-start gap-1.5 rounded-md border border-neutral-200 bg-surface p-2 shadow-sm">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={valor}
+              onChange={(e) => setValor(e.target.value.replace(/\D/g, "").slice(0, 7))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") salvar();
+                if (e.key === "Escape") setAberto(false);
+              }}
+              aria-label={`Novo número da OS ${numeroOS(o.numero)}`}
+              className="w-24 rounded-md border border-neutral-300 bg-surface px-2 py-1 text-xs tabular-nums"
+              autoFocus
+            />
+            <button type="button" disabled={salvando || !valor} onClick={salvar} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+              {salvando ? "Salvando…" : "Salvar"}
+            </button>
+            <button type="button" onClick={() => setAberto(false)} className="text-xs text-neutral-500 hover:underline">
+              Cancelar
+            </button>
+          </div>
+          {erro && <span className="text-[11px] font-normal text-red-700">{erro}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CelulaDeData({ o, fuso, onSalvou }: { o: Linha; fuso?: string; onSalvou: () => void }) {
   const atual = new Date(o.data).toLocaleDateString("en-CA", { timeZone: fuso });
   const [aberto, setAberto] = useState(false);
@@ -395,9 +468,9 @@ export function HistoricoDeOS({ fuso }: { fuso?: string }) {
             />
           </div>
 
-          {data.resumo.semLancamento > 0 && (
+          {data.resumo.semLancamentoSistema > 0 && (
             <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
-              {data.resumo.semLancamento} OS entregue(s) somam {centsToBRL(data.resumo.semLancamentoCents)} no faturamento mas não têm lançamento no
+              {data.resumo.semLancamentoSistema} OS entregue(s) feita(s) no sistema somam {centsToBRL(data.resumo.semLancamentoSistemaCents)} no faturamento mas não têm lançamento no
               Financeiro, então não aparecem em Recebido nem em A receber. Faturamento = Recebido + A receber + Sem lançamento. Use o filtro
               &quot;Sem lançamento no Financeiro&quot; para listá-las.
             </p>
@@ -427,8 +500,8 @@ export function HistoricoDeOS({ fuso }: { fuso?: string }) {
               <tbody>
                 {data.ordens.map((o) => (
                   <tr key={o.id} className="border-t border-neutral-100 hover:bg-neutral-50">
-                    <td className="px-3 py-2 font-medium tabular-nums">
-                      <Link href={`/otica/os/${o.id}`} className="hover:text-accent">{numeroOS(o.numero)}</Link>
+                    <td className="px-3 py-2 font-medium tabular-nums align-top">
+                      <CelulaDeNumero o={o} onSalvou={() => mutate()} />
                     </td>
                     <td className="px-3 py-2">
                       <Link href={`/otica/os/${o.id}`} className="hover:text-accent">{o.contact.name || o.contact.waName || o.contact.phoneNumber || "Sem nome"}</Link>
@@ -442,7 +515,10 @@ export function HistoricoDeOS({ fuso }: { fuso?: string }) {
                     <td className="px-3 py-2 text-xs text-neutral-500 align-top"><CelulaDeData o={o} fuso={fuso} onSalvou={() => mutate()} /></td>
                     <td className="px-3 py-2 text-right tabular-nums">{o.valorCents ? centsToBRL(o.valorCents) : "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-xs">
-                      {o.etapa === "CANCELADA" ? "—" : o.semLancamento ? <span className="text-amber-700">sem lançamento</span> : centsToBRL(o.recebidoCents)}
+                      {o.etapa === "CANCELADA" ? "—" : o.semLancamento ? (
+                        // Talão do papel sem lançamento é o normal: sem destaque. O aviso fica para a OS feita no sistema.
+                        o.historica ? <span className="text-neutral-400">—</span> : <span className="text-amber-700">sem lançamento</span>
+                      ) : centsToBRL(o.recebidoCents)}
                     </td>
                     <td className={`px-3 py-2 text-right tabular-nums text-xs ${o.saldoCents > 0 ? "font-medium text-amber-700" : "text-neutral-400"}`}>
                       {o.etapa === "CANCELADA" || o.semLancamento ? "—" : centsToBRL(o.saldoCents)}

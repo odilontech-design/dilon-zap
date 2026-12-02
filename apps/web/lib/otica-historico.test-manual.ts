@@ -94,6 +94,17 @@ assert.equal(r.entreguesComSaldo, 1);
 assert.equal(r.semLancamento, 1, "valor zero sem conta não é pendência de lançamento");
 assert.equal(r.semLancamentoCents, 5000);
 assert.equal(r.faturamentoCents, r.recebidoCents + r.saldoCents + r.semLancamentoCents, "os números fecham: faturamento = recebido + a receber + sem lançamento");
+// O aviso de "sem lançamento" só vale para OS feita no sistema; talão do papel sem lançamento é o normal.
+assert.equal(r.semLancamentoSistema, 1, "a OS de 5000 foi feita no sistema");
+assert.equal(r.semLancamentoSistemaCents, 5000);
+const papel = resumirHistorico([
+  os({ valorCents: 35000, recebidoCents: 0, semLancamento: true, historica: true }),
+  os({ valorCents: 9000, recebidoCents: 0, semLancamento: true, historica: false }),
+]);
+assert.equal(papel.semLancamento, 2, "a conta fecha: as duas somam no faturamento");
+assert.equal(papel.semLancamentoCents, 44000);
+assert.equal(papel.semLancamentoSistema, 1, "só a do sistema entra no aviso");
+assert.equal(papel.semLancamentoSistemaCents, 9000);
 assert.equal(resumirHistorico([]).taxaDeCancelamento, null);
 assert.equal(resumirHistorico([]).ticketMedioCents, 0);
 
