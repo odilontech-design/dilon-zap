@@ -191,6 +191,9 @@ services:
       MERCADOLIVRE_AUTH_URL: ${MERCADOLIVRE_AUTH_URL:-}
       NAPISTA_API_URL: ${NAPISTA_API_URL:-}
       NAPISTA_AUTH_URL: ${NAPISTA_AUTH_URL:-}
+      # Ponte opcional só para o endpoint de token do NaPista (a renovação do token também passa por ela). Vazias = direto.
+      NAPISTA_TOKEN_URL: ${NAPISTA_TOKEN_URL:-}
+      NAPISTA_TOKEN_RELAY_KEY: ${NAPISTA_TOKEN_RELAY_KEY:-}
       NODE_OPTIONS: --max-old-space-size=256
     mem_limit: 384m
     stop_grace_period: 30s
