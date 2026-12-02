@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@dilon-zap/db";
 import { requireUser } from "@/lib/session";
+import { contatoDaNegociacao } from "@/lib/contato-excluido";
 
 /**
  * A agenda: tarefas de todas as negociações da empresa.
@@ -64,6 +65,8 @@ export async function GET(req: Request) {
           titulo: true,
           funil: { select: { nome: true } },
           contact: { select: { id: true, name: true, phoneNumber: true, waJid: true } },
+          contatoNome: true,
+          contatoTelefone: true,
         },
       },
     },
@@ -102,15 +105,9 @@ export async function GET(req: Request) {
       anotacao: t.anotacao,
       responsavel: t.responsavel,
       negociacao: t.negociacao ? { id: t.negociacao.id, titulo: t.negociacao.titulo, funil: t.negociacao.funil.nome } : null,
+      // Telefone só em dígitos, para o tel: e para exibir. @lid não é número. Contato excluído: o que ficou na negociação.
       contato: t.negociacao
-        ? {
-            id: t.negociacao.contact.id,
-            nome: t.negociacao.contact.name,
-            // Telefone só em dígitos, para o tel: e para exibir. @lid não é número.
-            telefone:
-              t.negociacao.contact.phoneNumber ??
-              (t.negociacao.contact.waJid.endsWith("@s.whatsapp.net") ? t.negociacao.contact.waJid.split("@")[0] : null),
-          }
+        ? (({ id, nome, telefone }) => ({ id, nome, telefone }))(contatoDaNegociacao({ ...t.negociacao, contact: t.negociacao.contact ? { ...t.negociacao.contact, avatarUrl: null } : null }))
         : null,
     })),
   });

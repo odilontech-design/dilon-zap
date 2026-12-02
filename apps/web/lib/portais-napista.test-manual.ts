@@ -69,7 +69,7 @@ async function main() {
   checa("primeira busca: 3 leads novos", await lib.buscarLeadsDoNapista(t.id, agora), { novos: 3, vistos: 3 });
   checa("a busca olha os últimos 3 dias", ultimaBuscaDeLeads.includes("initialDate=2026-11-12") && ultimaBuscaDeLeads.includes("endDate=2026-11-16"), true);
   const negs = await prisma.negociacao.findMany({ where: { tenantId: t.id }, orderBy: { createdAt: "asc" }, include: { tarefas: true, contact: true } });
-  checa("lead com placa: negociação do carro, com o valor e a origem NaPista", [negs[0].titulo, negs[0].valorCents, negs[0].origem, negs[0].contact.waJid], ["Fiat Argo Drive 2021/2021 (Na Pista)", 5_000_000, "Na Pista", "5521998765432@s.whatsapp.net"]);
+  checa("lead com placa: negociação do carro, com o valor e a origem NaPista", [negs[0].titulo, negs[0].valorCents, negs[0].origem, negs[0].contact?.waJid], ["Fiat Argo Drive 2021/2021 (Na Pista)", 5_000_000, "Na Pista", "5521998765432@s.whatsapp.net"]);
   checa("tarefa de chamar com a mensagem do cliente", [negs[0].tarefas[0].tipo, negs[0].tarefas[0].titulo.includes("Aceita troca?")], ["WHATSAPP", true]);
   checa("lead de financiamento: entrada, parcelas e crédito pré-aprovado vão na tarefa", [negs[1].titulo, /Entrada de R\$\s?10\.000 em 48x/.test(negs[1].tarefas[0].titulo), negs[1].tarefas[0].titulo.includes("Crédito pré-aprovado"), negs[1].tarefas[0].titulo.includes("Onix LT 2020")], ["Contato pelo Na Pista", true, true, true]);
   const l3 = await prisma.leadPortal.findFirstOrThrow({ where: { tenantId: t.id, chave: "np:L3" } });

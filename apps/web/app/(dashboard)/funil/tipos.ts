@@ -36,6 +36,8 @@ export type Negociacao = {
     telefone: string | null;
     avatarUrl: string | null;
     pendencia: { saldoCents: number; parcelas: number; vencidas: number; vencidoCents: number } | null;
+    /** O contato foi excluído; o nome e o telefone são os que a negociação guardou. */
+    excluido?: boolean;
   };
   responsavel: { id: string; name: string } | null;
 };

@@ -55,6 +55,11 @@ export function ContactsPanel() {
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [excluindoLote, setExcluindoLote] = useState(false);
+  // Exclusão de contato que tem negociação: pede o motivo, e a negociação fica.
+  const [excluirComMotivo, setExcluirComMotivo] = useState<{ contact: Contact; negociacoes: number } | null>(null);
+  const [motivoTexto, setMotivoTexto] = useState("");
+  const [excluindoContato, setExcluindoContato] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState<string | null>(null);
   const [resultadoLote, setResultadoLote] = useState<ResultadoLote | null>(null);
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
   // "Editar" abre a ficha completa (cadastro, etapas, pedidos), a mesma do
@@ -208,7 +213,34 @@ export function ContactsPanel() {
   async function handleDelete(contact: Contact) {
     if (!confirm(`Excluir ${contactLabel(contact)}? Isso apaga o histórico de conversas dele também.`))
       return;
-    await fetch(`/api/contacts/${contact.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/contacts/${contact.id}`, { method: "DELETE" }).catch(() => null);
+    if (res && res.ok) return mutate();
+    const corpo = res ? await res.json().catch(() => ({})) : {};
+    // Contato com negociação no funil: pede o motivo e mantém a negociação (a resposta era ignorada e o botão "não fazia
+    // nada": 02/12, Believe).
+    if (corpo.code === "NEGOCIACOES") {
+      setMotivoTexto("");
+      setErroExclusao(null);
+      return setExcluirComMotivo({ contact, negociacoes: Number(corpo.negociacoes) || 1 });
+    }
+    alert(typeof corpo.error === "string" ? corpo.error : "não deu pra excluir agora. Tente de novo em instantes.");
+  }
+
+  async function confirmarExclusaoComMotivo() {
+    if (!excluirComMotivo) return;
+    setExcluindoContato(true);
+    setErroExclusao(null);
+    const res = await fetch(`/api/contacts/${excluirComMotivo.contact.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ motivo: motivoTexto }),
+    }).catch(() => null);
+    setExcluindoContato(false);
+    if (!res || !res.ok) {
+      const corpo = res ? await res.json().catch(() => ({})) : {};
+      return setErroExclusao(typeof corpo.error === "string" ? corpo.error : "não deu pra excluir agora. Tente de novo em instantes.");
+    }
+    setExcluirComMotivo(null);
     mutate();
   }
 
@@ -583,6 +615,47 @@ export function ContactsPanel() {
             mutate();
           }}
         />
+      )}
+
+      {excluirComMotivo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-excluir-contato">
+          <div className="w-full max-w-md rounded-lg bg-surface p-5 shadow-lg">
+            <h2 id="titulo-excluir-contato" className="text-base font-semibold">
+              Excluir {contactLabel(excluirComMotivo.contact)}?
+            </h2>
+            <p className="mt-2 text-sm text-neutral-700">
+              Este contato tem {excluirComMotivo.negociacoes} negociação(ões) no funil. Se você excluir, as negociações e o histórico delas
+              <b> são mantidos</b>, e o CRM registra que o contato foi excluído por você, com data, horário e o motivo abaixo. As conversas
+              do contato são apagadas.
+            </p>
+            <label className="mt-3 block text-xs font-medium text-neutral-600" htmlFor="motivo-exclusao">
+              Motivo da exclusão
+            </label>
+            <textarea
+              id="motivo-exclusao"
+              value={motivoTexto}
+              onChange={(e) => setMotivoTexto(e.target.value.slice(0, 300))}
+              rows={3}
+              autoFocus
+              placeholder="Ex.: cadastro duplicado, cliente pediu para sair da base"
+              className="mt-1 w-full rounded-md border border-neutral-300 bg-surface px-3 py-2 text-sm"
+            />
+            {erroExclusao && <p className="mt-2 text-xs text-red-700">{erroExclusao}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setExcluirComMotivo(null)} disabled={excluindoContato} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50 disabled:opacity-50">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarExclusaoComMotivo}
+                disabled={excluindoContato || motivoTexto.trim().length < 3}
+                className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {excluindoContato ? "Excluindo…" : "Excluir contato"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

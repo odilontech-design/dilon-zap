@@ -549,6 +549,7 @@ export async function duplicarEmOutroFunil(
     include: { itens: true, funil: { select: { nome: true } } },
   });
   if (!original) throw new ErroDeNegocio("negociação não encontrada", 404);
+  if (!original.contactId) throw new ErroDeNegocio("O contato desta negociação foi excluído, então não dá para copiá-la para outro funil.", 409);
   const { funil, etapa } = await funilEEtapa(tenantId, destino.funilId, destino.stageId);
 
   const copia = await criarNegociacao({

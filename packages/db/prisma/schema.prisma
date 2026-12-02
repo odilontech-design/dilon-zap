@@ -665,8 +665,13 @@ model Negociacao {
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   fichasFinanciamento FichaFinanciamento[]
 
-  contactId String
-  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contatoNome String?
+  contatoTelefone String?
+  contatoExcluidoEm DateTime?
+  contatoExcluidoPor String?
+  contatoExcluidoMotivo String?
 
   funilId String
   funil   Funil  @relation(fields: [funilId], references: [id])

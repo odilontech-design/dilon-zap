@@ -27,7 +27,7 @@ async function main() {
   const r1 = await registrarLeadDoPortal(t.id, lead());
   const neg = await prisma.negociacao.findUniqueOrThrow({ where: { id: r1.negociacaoId! }, include: { contact: true, tarefas: true } });
   checa("negociação com o carro e o valor", [neg.titulo, neg.valorCents, neg.origem], ["Fiat Argo 1.0 2022/2023 (OLX)", 7_500_000, "OLX"]);
-  checa("contato com telefone e e-mail", [neg.contact.waJid, neg.contact.name, neg.contact.email], ["5521999999999@s.whatsapp.net", "Maria Souza", "maria@email.com"]);
+  checa("contato com telefone e e-mail", [neg.contact?.waJid, neg.contact?.name, neg.contact?.email], ["5521999999999@s.whatsapp.net", "Maria Souza", "maria@email.com"]);
   checa("tarefa de chamar no WhatsApp", [neg.tarefas.length, neg.tarefas[0].tipo, neg.tarefas[0].titulo.includes("chat da OLX") && neg.tarefas[0].titulo.includes("Aceita troca?")], [1, "WHATSAPP", true]);
 
   const r2 = await registrarLeadDoPortal(t.id, lead());

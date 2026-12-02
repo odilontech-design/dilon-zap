@@ -7,6 +7,7 @@ import { origemCanonica, origensDoTenant } from "@/lib/origens";
 import { pendenciaDoContato } from "@/lib/contas-receber";
 import { podeVerPendencia, recursosDoUsuario } from "@/lib/plano";
 import { ehGerencia } from "@/lib/papeis";
+import { contatoDaNegociacao } from "@/lib/contato-excluido";
 import {
   ErroDeNegocio,
   ganharNegociacao,
@@ -54,7 +55,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     prisma.user.findMany({ where: { tenantId: user.tenantId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.motivoDePerda.findMany({ where: { tenantId: user.tenantId }, select: { id: true, nome: true, ativo: true } }),
     origensDoTenant(user.tenantId),
-    podeVerPendencia(user).then((pode) => (pode ? pendenciaDoContato(user.tenantId, n.contactId) : null)),
+    podeVerPendencia(user).then((pode) => (pode && n.contactId ? pendenciaDoContato(user.tenantId, n.contactId) : null)),
   ]);
 
   const c = n.contact;
@@ -86,14 +87,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       proximaTarefa: null,
       tarefasAtrasadas: 0,
       contato: {
-        id: c.id,
-        nome: c.name,
-        telefone: c.phoneNumber ?? (c.waJid.endsWith("@s.whatsapp.net") ? c.waJid.split("@")[0] : null),
-        avatarUrl: c.avatarUrl,
-        email: c.email,
-        documento: c.documento,
-        endereco: c.endereco,
+        ...contatoDaNegociacao(n),
+        email: c?.email ?? null,
+        documento: c?.documento ?? null,
+        endereco: c?.endereco ?? null,
         pendencia: pendencia && pendencia.saldoCents > 0 ? pendencia : null,
+        // Quando o contato foi excluído: quem, quando e por quê (também fica numa nota da negociação).
+        excluidoEm: n.contatoExcluidoEm,
+        excluidoPor: n.contatoExcluidoPor,
+        excluidoMotivo: n.contatoExcluidoMotivo,
       },
       responsavel: n.responsavel,
     },

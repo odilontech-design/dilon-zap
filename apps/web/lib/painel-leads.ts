@@ -195,7 +195,7 @@ export async function painelDeLeads(tenantId: string, dias: number, agora: Date 
     : [];
   const negPorId = new Map(negociacoes.map((n) => [n.id, n]));
 
-  const contatoIds = [...new Set(negociacoes.map((n) => n.contactId))];
+  const contatoIds = [...new Set(negociacoes.map((n) => n.contactId).filter((id): id is string => !!id))];
   const conversas = contatoIds.length
     ? await prisma.conversation.findMany({ where: { tenantId, contactId: { in: contatoIds } }, orderBy: { lastMessageAt: "desc" }, select: { id: true, contactId: true } })
     : [];
@@ -236,7 +236,7 @@ export async function painelDeLeads(tenantId: string, dias: number, agora: Date 
     const neg = l.negociacaoId ? negPorId.get(l.negociacaoId) ?? null : null;
     // Só vale a passagem para a equipe que aconteceu depois que este lead chegou, e a mais recente que diga o que o cliente quer.
     const passagem = neg
-      ? (passagensDoContato.get(neg.contactId) ?? [])
+      ? (neg.contactId ? passagensDoContato.get(neg.contactId) ?? [] : [])
           .filter((p) => tipoDoMotivoDaIa(p.motivo) !== null && (!p.em || p.em >= l.recebidoEm))
           .sort((a, b) => (b.em?.getTime() ?? 0) - (a.em?.getTime() ?? 0))[0] ?? null
       : null;
@@ -244,7 +244,7 @@ export async function painelDeLeads(tenantId: string, dias: number, agora: Date 
       {
         recebidoEm: l.recebidoEm,
         respondidoManualEm: l.respondidoEm,
-        mensagens: neg ? mensagensDoContato.get(neg.contactId) ?? [] : [],
+        mensagens: neg?.contactId ? mensagensDoContato.get(neg.contactId) ?? [] : [],
         statusNegociacao: neg?.status ?? null,
         iaPassouEm: passagem?.em ?? null,
         iaPassouTipo: passagem ? tipoDoMotivoDaIa(passagem.motivo) : null,
@@ -262,7 +262,7 @@ export async function painelDeLeads(tenantId: string, dias: number, agora: Date 
       semTelefone: l.semTelefone,
       veiculoId: l.veiculoId,
       negociacaoId: l.negociacaoId,
-      conversaId: neg ? conversasDoContato.get(neg.contactId)?.[0] ?? null : null,
+      conversaId: neg?.contactId ? conversasDoContato.get(neg.contactId)?.[0] ?? null : null,
       vendedorId: neg?.responsavelId ?? null,
       vendedorNome: neg?.responsavel?.name ?? null,
       ganha: neg?.status === "GANHA",
