@@ -56,6 +56,7 @@ export function RegistrarPonto({
   pedirLocalizacao,
   recentes,
   proxima,
+  somenteVisualizacao = false,
 }: {
   fuso: string;
   /** Hora do servidor (ms) quando a página foi gerada: o relógio mostra a hora do REP, não a do aparelho. */
@@ -64,6 +65,8 @@ export function RegistrarPonto({
   pedirLocalizacao: boolean;
   recentes: Array<{ id: string; nsr: number; hora: string; deHoje: boolean }>;
   proxima: "Entrada" | "Saída";
+  /** Visão do administrador: mostra a tela do colaborador, mas nada é enviado nem gravado. */
+  somenteVisualizacao?: boolean;
 }) {
   const router = useRouter();
   const [agora, setAgora] = useState<Date | null>(null);
@@ -106,6 +109,7 @@ export function RegistrarPonto({
 
   // Reenvia o que ficou guardado no aparelho sem internet.
   const sincronizar = useCallback(async () => {
+    if (somenteVisualizacao) return;
     const lista = lerPendentes();
     setPendentes(lista.length);
     // Um reenvio por vez: o evento "online" pode chegar junto com o carregamento.
@@ -125,7 +129,7 @@ export function RegistrarPonto({
     setPendentes(restantes.length);
     sincronizando.current = false;
     if (restantes.length < lista.length) router.refresh();
-  }, [enviar, router]);
+  }, [enviar, router, somenteVisualizacao]);
 
   useEffect(() => {
     sincronizar();
@@ -208,6 +212,7 @@ export function RegistrarPonto({
   }
 
   async function aoClicar() {
+    if (somenteVisualizacao) return;
     if (comFoto && estado === "pronto") return abrirCamera();
     if (estado === "camera") {
       const foto = tirarFoto();
@@ -239,7 +244,7 @@ export function RegistrarPonto({
 
       <button
         onClick={aoClicar}
-        disabled={estado === "enviando"}
+        disabled={estado === "enviando" || somenteVisualizacao}
         className="w-full rounded-2xl bg-accent py-6 text-xl font-semibold text-white shadow-sm active:scale-[0.99] disabled:opacity-60"
       >
         {estado === "enviando"
