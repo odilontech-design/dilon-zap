@@ -37,10 +37,31 @@ export class ErroNapista extends Error {
 
 export type TokensNapista = { access: string; refresh: string; expiraEm: number };
 
+/**
+ * Endereço do endpoint de token (troca do código e renovação). Normalmente é o do próprio NaPista; com
+ * NAPISTA_TOKEN_URL passa por uma ponte.
+ *
+ * Existe porque, em 01/12, o servidor de login do NaPista de produção respondeu 403 a TUDO que saía da VPS (Hetzner,
+ * Alemanha) e a troca do código nunca fechava. A ponte (scripts/napista-ponte-worker.js) repassa só essa chamada,
+ * de outro endereço. O navegador (tela de login) continua indo direto ao NaPista: só o servidor passa pela ponte.
+ */
+export function urlDoTokenNapista(): string {
+  const ponte = process.env.NAPISTA_TOKEN_URL?.trim();
+  return ponte ? ponte.replace(/\/$/, "") : `${authBase()}/token`;
+}
+
+/** A ponte só aceita quem sabe a chave (senão seria um proxy aberto). Vai só quando há ponte. */
+export function cabecalhosDoTokenNapista(): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/x-www-form-urlencoded" };
+  const chave = process.env.NAPISTA_TOKEN_RELAY_KEY?.trim();
+  if (process.env.NAPISTA_TOKEN_URL?.trim() && chave) h["x-relay-key"] = chave;
+  return h;
+}
+
 async function pedirToken(corpo: Record<string, string>): Promise<TokensNapista> {
   let r: Response;
   try {
-    r = await fetch(`${authBase()}/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(corpo), signal: AbortSignal.timeout(20_000) });
+    r = await fetch(urlDoTokenNapista(), { method: "POST", headers: cabecalhosDoTokenNapista(), body: new URLSearchParams(corpo), signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new ErroNapista("O NaPista não respondeu");
   }
