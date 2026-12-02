@@ -51,3 +51,15 @@ Módulo **próprio**, sem relação com o Inbox do WhatsApp (que não é tocado)
 
 ### Conferir na primeira conexão real
 Os endereços e códigos de erro da Meta foram escritos de memória (ver "Atenção"): conferir a conexão, o webhook e o envio de resposta e ajustar em `packages/portais/src/instagram/`.
+
+## Login unificado (v1.125.5): o que mudou na Meta e como o Zap liga
+
+Em dezembro/2026 a Meta deixou de oferecer a "API com login do Instagram" aos apps novos (o painel avisa: "A configuração da API com login do Instagram não está disponível para apps mais recentes. Seu app usa a configuração da API com login unificado"). O app **Dilon Zap** (ID `991836220232854`) usa o **login unificado** (Login do Facebook para Empresas), com a configuração **2214304372853481**.
+
+- **Como liga:** definir `INSTAGRAM_CONFIG_ID` no servidor. Sem a variável, o Zap segue no login do Instagram (nada muda). `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` passam a ser o ID e o segredo do **app** (Configurações do app > Básico).
+- **Login:** `https://www.facebook.com/v21.0/dialog/oauth?client_id&config_id&redirect_uri&state&response_type=code&override_default_response_type=true`. Quem manda nas permissões é a configuração (não há `scope`). O retorno continua em `/api/instagram/retorno`.
+- **Token:** o código é trocado em `graph.facebook.com/v21.0/oauth/access_token`. A configuração atual é de **usuário do sistema (SUAT)**: o token não tem validade (guardado com validade de 10 anos, e a renovação diária o ignora). Se um dia a configuração for de usuário comum, o Zap troca por um de 60 dias e, ao vencer, a loja reconecta (não há renovação sozinha).
+- **Qual conta do Instagram:** `debug_token` devolve em `granular_scopes` os ids liberados para `instagram_*`; o primeiro é a conta da loja. Se nenhuma foi marcada na tela da Meta, o erro diz para conectar de novo marcando a conta.
+- **Perfil, webhook e envio** usam o **id da conta** (`/{id}`, `/{id}/subscribed_apps`, `/{id}/messages`) no lugar de `/me`, com o token no cabeçalho. O webhook (objeto `instagram`, campo `messages`, assinatura HMAC com o segredo do app) é lido como antes.
+- **Pré-requisitos da loja:** o Instagram precisa ser profissional e estar **ligado a uma página do Facebook**, quem conecta precisa ser administrador da página, e "Ferramentas conectadas" deve estar ligada nas configurações de mensagens.
+- **A confirmar na primeira conexão real:** os endereços do login unificado foram escritos a partir da documentação da Meta lembrada e de um teste com servidor falso (`packages/portais/src/instagram-unificado.test-manual.ts`). A Meta pode pedir ajuste (por exemplo, enviar pela página em vez da conta). O erro da Meta aparece na tela de conexão para guiar o ajuste.
