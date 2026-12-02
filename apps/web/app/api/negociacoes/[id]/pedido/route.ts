@@ -15,9 +15,11 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     select: { id: true, contactId: true },
   });
   if (!n) return NextResponse.json({ error: "negociação não encontrada" }, { status: 404 });
+  // O pedido precisa de um cliente: negociação cujo contato foi excluído guarda o histórico, mas não gera pedido.
+  if (!n.contactId) return NextResponse.json({ error: "O contato desta negociação foi excluído, então não dá para gerar o pedido." }, { status: 409 });
 
   try {
-    const pedido = await gerarPedido(n, user.tenantId, user);
+    const pedido = await gerarPedido({ id: n.id, contactId: n.contactId }, user.tenantId, user);
     return NextResponse.json(pedido, { status: 201 });
   } catch (e) {
     if (e instanceof ErroDeNegocio) return NextResponse.json({ error: e.message }, { status: e.status });

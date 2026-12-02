@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@dilon-zap/db";
 import { requireUser } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
+import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/contato-excluido";
+import { excluirContatoMantendoNegociacoes } from "@/lib/contato-excluido-servidor";
 import {
   aplicarEtapaEValorDoContato,
   camposDoContato,
@@ -237,7 +239,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   return NextResponse.json({ ...final, ...camposDoContato(abertas) });
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   const user = await requireUser();
 
   const contact = await prisma.contact.findFirst({
@@ -245,14 +247,34 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   });
   if (!contact) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  // Apagar o contato levaria junto as negociações dele — inclusive as ganhas,
-  // que são a receita nos indicadores. Melhor barrar e dizer o que fazer.
-  const negociacoes = await prisma.negociacao.count({ where: { contactId: contact.id } });
-  if (negociacoes > 0) {
-    return NextResponse.json(
-      { error: `Este contato tem ${negociacoes} negociação(ões) no funil. Apague-as no Funil antes, se quiser mesmo remover o contato.` },
-      { status: 409 }
-    );
+  // As negociações NÃO são apagadas com o contato: elas são a receita nos indicadores e o histórico do funil. Quem
+  // exclui informa o motivo e a negociação fica sem o contato, com o registro de quem excluiu, quando e por quê.
+  // (Antes a rota barrava com 409 e a tela ignorava a resposta: em 02/12 a Camila, da Believe, achou que o botão não funcionava.)
+  const negociacoes = await prisma.negociacao.findMany({ where: { contactId: contact.id, tenantId: user.tenantId }, select: { id: true } });
+  let motivo: string | null = null;
+  if (negociacoes.length > 0) {
+    const corpo = await req.json().catch(() => null);
+    motivo = motivoValido((corpo as { motivo?: unknown } | null)?.motivo);
+    if (!motivo) {
+      return NextResponse.json(
+        {
+          code: "NEGOCIACOES",
+          negociacoes: negociacoes.length,
+          error: `Este contato tem ${negociacoes.length} negociação(ões) no funil. Se você excluir, o histórico delas é mantido e fica registrado que o contato foi excluído. Informe o motivo (de ${MOTIVO_MINIMO} a ${MOTIVO_MAXIMO} caracteres).`,
+        },
+        { status: 409 }
+      );
+    }
+  }
+
+  if (negociacoes.length > 0 && motivo) {
+    await excluirContatoMantendoNegociacoes({ tenantId: user.tenantId, contato: contact, por: { id: user.id, name: user.name }, motivo });
+    await logAudit({
+      actor: user,
+      action: "contact.delete",
+      metadata: { waJid: contact.waJid, name: contact.name, negociacoesMantidas: negociacoes.length, motivo },
+    });
+    return NextResponse.json({ ok: true, negociacoesMantidas: negociacoes.length });
   }
 
   // onDelete: Cascade no schema cuida de apagar junto as conversas e mensagens desse contato.

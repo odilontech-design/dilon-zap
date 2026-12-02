@@ -114,7 +114,7 @@ async function tratarLoja(loja: Loja, deps: Dependencias, agora: Date): Promise<
 async function responderLead(loja: Loja, lead: { id: string; portal: string; nome: string; veiculoId: string | null; negociacaoId: string | null }, deps: Dependencias, agora: Date): Promise<string> {
   // A conversa é a do contato da negociação do lead (da empresa da loja, sempre).
   const neg = lead.negociacaoId ? await prisma.negociacao.findFirst({ where: { id: lead.negociacaoId, tenantId: loja.tenantId }, select: { contactId: true } }) : null;
-  if (!neg) return "ignorada: sem negociação";
+  if (!neg || !neg.contactId) return "ignorada: sem negociação";
   const sessao = await prisma.whatsAppSession.findFirst({ where: { tenantId: loja.tenantId, setorId: null, status: "CONNECTED" }, orderBy: { createdAt: "asc" }, select: { id: true } });
   if (!sessao) throw new Error("nenhum número de WhatsApp conectado");
 

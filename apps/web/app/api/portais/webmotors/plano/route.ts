@@ -20,6 +20,7 @@ export async function GET() {
   try {
     return NextResponse.json({ modalidades: (await modalidadesWebmotors(user.tenantId)) ?? [] });
   } catch (e) {
+    console.error("[webmotors] planos falhou:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "a Webmotors não respondeu" }, { status: 502 });
   }
 }

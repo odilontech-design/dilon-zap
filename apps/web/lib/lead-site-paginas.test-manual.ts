@@ -34,7 +34,7 @@ async function main() {
   const a1 = await registrarAvaliacaoDoSite({ loja, nome: "Maria Souza", telefone: "5521999999999", marca: "Honda", modelo: "Civic EXL", ano: 2018, km: 62000, mensagem: "Está financiado" });
   const n1 = await prisma.negociacao.findUniqueOrThrow({ where: { id: a1.negociacaoId }, include: { tarefas: true, contact: true } });
   checa("avaliação: negociação sem valor e com origem", [n1.titulo, n1.valorCents, n1.origem], ["Avaliação: Honda Civic EXL 2018 (site)", 0, "Site · Venda seu carro"]);
-  checa("avaliação: contato e tarefa de WhatsApp", [n1.contact.waJid, n1.tarefas.length, n1.tarefas[0].tipo, n1.tarefas[0].titulo.includes("62.000 km") && n1.tarefas[0].titulo.includes("Está financiado")], ["5521999999999@s.whatsapp.net", 1, "WHATSAPP", true]);
+  checa("avaliação: contato e tarefa de WhatsApp", [n1.contact?.waJid, n1.tarefas.length, n1.tarefas[0].tipo, n1.tarefas[0].titulo.includes("62.000 km") && n1.tarefas[0].titulo.includes("Está financiado")], ["5521999999999@s.whatsapp.net", 1, "WHATSAPP", true]);
 
   const a2 = await registrarAvaliacaoDoSite({ loja, nome: "Maria Souza", telefone: "5521999999999", marca: "Honda", modelo: "Civic EXL", ano: 2018, km: 62000, mensagem: null });
   checa("mesmo envio de novo: soma tarefa, não duplica", [a2.negociacaoId, await prisma.negociacao.count({ where: { tenantId: t.id } }), await prisma.tarefaNegociacao.count({ where: { negociacaoId: a1.negociacaoId } })], [a1.negociacaoId, 1, 2]);

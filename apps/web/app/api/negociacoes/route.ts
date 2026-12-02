@@ -7,6 +7,7 @@ import { origemCanonica, origensDoTenant } from "@/lib/origens";
 import { criarNegociacao, ErroDeNegocio } from "@/lib/negociacoes";
 import { pendenciasPorContato } from "@/lib/contas-receber";
 import { podeVerPendencia } from "@/lib/plano";
+import { contatoDaNegociacao } from "@/lib/contato-excluido";
 import {
   calcularIndicadores,
   filtrarNegociacoes,
@@ -79,7 +80,7 @@ export async function GET(req: Request) {
   });
   const idsFiltrados = new Set(filtradas.map((n) => n.id));
   const pendencias = (await podeVerPendencia(user))
-    ? await pendenciasPorContato(user.tenantId, { contactIds: [...new Set(brutas.map((n) => n.contactId))] })
+    ? await pendenciasPorContato(user.tenantId, { contactIds: [...new Set(brutas.map((n) => n.contactId).filter((id): id is string => !!id))] })
     : new Map();
 
   const eventosBrutos = await prisma.historicoDeEtapa.findMany({
@@ -103,8 +104,8 @@ export async function GET(req: Request) {
     if (!busca) return true;
     return (
       n.titulo.toLowerCase().includes(busca) ||
-      (n.contact.name ?? "").toLowerCase().includes(busca) ||
-      (n.contact.phoneNumber ?? "").includes(busca)
+      (n.contact?.name ?? n.contatoNome ?? "").toLowerCase().includes(busca) ||
+      (n.contact?.phoneNumber ?? n.contatoTelefone ?? "").includes(busca)
     );
   });
 
@@ -159,11 +160,8 @@ export async function GET(req: Request) {
       proximaTarefa: proximaDe.get(n.id) ?? null,
       tarefasAtrasadas: atrasadasDe.get(n.id) ?? 0,
       contato: {
-        pendencia: pendencias.get(n.contact.id) ?? null,
-        id: n.contact.id,
-        nome: n.contact.name,
-        telefone: n.contact.phoneNumber ?? (n.contact.waJid.endsWith("@s.whatsapp.net") ? n.contact.waJid.split("@")[0] : null),
-        avatarUrl: n.contact.avatarUrl,
+        pendencia: n.contact ? pendencias.get(n.contact.id) ?? null : null,
+        ...contatoDaNegociacao(n),
       },
       responsavel: n.responsavel,
     })),

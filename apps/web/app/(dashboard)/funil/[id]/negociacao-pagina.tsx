@@ -58,7 +58,14 @@ type Pagina = {
   negociacao: Negociacao & {
     detalhePerda: string | null;
     pagamento: Pagamento | null;
-    contato: Negociacao["contato"] & { email: string | null; documento: string | null; endereco: string | null };
+    contato: Negociacao["contato"] & {
+      email: string | null;
+      documento: string | null;
+      endereco: string | null;
+      excluidoEm?: string | null;
+      excluidoPor?: string | null;
+      excluidoMotivo?: string | null;
+    };
   };
   funil: { id: string; nome: string };
   etapas: Etapa[];
@@ -340,14 +347,23 @@ export function NegociacaoPagina({ id, userId, podeGerir }: { id: string; userId
                 </>
               )}
             </dl>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={() => setFichaAberta(true)} className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs hover:bg-neutral-50">
-                Ficha completa
-              </button>
-              <button onClick={abrirConversa} className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs hover:bg-neutral-50">
-                Abrir conversa
-              </button>
-            </div>
+            {n.contato.excluido ? (
+              <p className="mt-3 rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
+                Contato excluído
+                {n.contato.excluidoPor ? ` por ${n.contato.excluidoPor}` : ""}
+                {n.contato.excluidoEm ? ` em ${new Date(n.contato.excluidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}.
+                {n.contato.excluidoMotivo ? ` Motivo: ${n.contato.excluidoMotivo}` : ""} A negociação e o histórico dela foram mantidos.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={() => setFichaAberta(true)} className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs hover:bg-neutral-50">
+                  Ficha completa
+                </button>
+                <button onClick={abrirConversa} className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs hover:bg-neutral-50">
+                  Abrir conversa
+                </button>
+              </div>
+            )}
           </section>
 
           {podeGerir && (
@@ -958,7 +974,8 @@ function OutroFunil({
   onFeito: (negociacaoId: string) => void;
 }) {
   const aberta = n.status === "ABERTA";
-  const { data: funis } = useSWR<FunilComEtapas[]>(`/api/contacts/${n.contato.id}/funis`, fetcher);
+  // Sem contato (excluído) não há de onde buscar os funis, e a negociação não pode ser copiada para outro funil.
+  const { data: funis } = useSWR<FunilComEtapas[]>(n.contato.excluido ? null : `/api/contacts/${n.contato.id}/funis`, fetcher);
   const [modo, setModo] = useState<"mover" | "duplicar">(aberta ? "mover" : "duplicar");
   const [funilId, setFunilId] = useState("");
   const [stageId, setStageId] = useState("");

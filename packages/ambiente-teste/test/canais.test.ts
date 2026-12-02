@@ -401,7 +401,7 @@ describe("espelho no CRM", () => {
     if (!crm.ok) return;
     assert.equal(crm.criada, true);
     const neg = await prisma.negociacao.findUniqueOrThrow({ where: { id: crm.negociacaoId }, include: { contact: true } });
-    assert.deepEqual([neg.funilId, neg.stageId, neg.responsavelId, neg.origem, neg.contact.waJid, neg.contact.name], [funilId, primeiraEtapa, userId, "SDR", "5521944445555@s.whatsapp.net", "Ana Souza (Crm Um)"]);
+    assert.deepEqual([neg.funilId, neg.stageId, neg.responsavelId, neg.origem, neg.contact?.waJid, neg.contact?.name], [funilId, primeiraEtapa, userId, "SDR", "5521944445555@s.whatsapp.net", "Ana Souza (Crm Um)"]);
     assert.match(neg.titulo, /Crm Um — Dilon Facilities/);
     const nota = await prisma.negociacaoNota.findFirstOrThrow({ where: { negociacaoId: crm.negociacaoId } });
     assert.match(nota.texto, /^SDR · Contato registrado \(e-mail\) — enviado\nAssunto: Assunto\n\n/);

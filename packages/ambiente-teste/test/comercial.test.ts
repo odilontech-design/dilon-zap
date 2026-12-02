@@ -716,8 +716,8 @@ describe("rotas do fluxo comercial", () => {
     const neg = await prisma.negociacao.findUniqueOrThrow({ where: { id: criada.negociacaoId }, include: { contact: true } });
     assert.deepEqual([neg.tenantId, neg.funilId, neg.stageId, neg.origem, neg.responsavelId !== null], [dilonId, funilId, primeira.id, "SDR", true]);
     assert.match(neg.titulo, /Rota Comercial/);
-    assert.equal(neg.contact.waJid, "5521966665555@s.whatsapp.net");
-    assert.match(neg.contact.name ?? "", /Ana Pereira/);
+    assert.equal(neg.contact?.waJid, "5521966665555@s.whatsapp.net");
+    assert.match(neg.contact?.name ?? "", /Ana Pereira/);
 
     // Repetir devolve a mesma negociação, sem criar outra.
     r = await dono.chamar(`/api/sdr/empresas/${empresaId}/converter`, "POST");

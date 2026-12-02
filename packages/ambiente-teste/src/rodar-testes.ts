@@ -45,6 +45,7 @@ function rodarTestes(pacote: Ambiente): Promise<number> {
         "test/juncao-contatos-e-salvar.test.ts",
         "test/setor-unico.test.ts",
         "test/contatos-lote.test.ts",
+        "test/exclusao-contato-com-negociacao.test.ts",
         "test/painel-ecommerce.test.ts",
         "test/contato-lid-e-whatsapps-do-site.test.ts",
         "test/estoque-do-site.test.ts",

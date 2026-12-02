@@ -131,7 +131,7 @@ export class SessaoWebmotors {
     })) as { HashAutenticacao?: string; CodigoRetorno?: string } | null;
     const codigo = texto(r?.CodigoRetorno);
     if (!r?.HashAutenticacao || (codigo && codigo !== RETORNO_OK)) {
-      throw new ErroWebmotors(codigo === "403" || !codigo ? "A Webmotors não aceitou o CNPJ, o e-mail ou a senha do usuário de integração" : mensagemDeRetorno(codigo), codigo || "403");
+      throw new ErroWebmotors(codigo === "403" || codigo === "400" || !codigo ? "A Webmotors não aceitou o CNPJ, o e-mail ou a senha do usuário de integração" : mensagemDeRetorno(codigo), codigo || "403");
     }
     this.hash = r.HashAutenticacao;
     return this.hash;
