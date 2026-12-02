@@ -47,7 +47,12 @@ export default async function ControlePonto({ searchParams }: { searchParams: { 
       <TituloPagina
         titulo="Controle de ponto"
         descricao="Confira as marcações, inclua o que faltou e desconsidere o que não vale. Todo ajuste pede motivo e a marcação original continua registrada."
-        acao={<BotaoLink href={`/espelho/${atual.id}?mes=${mes}`} variante="secundario">Imprimir espelho</BotaoLink>}
+        acao={
+          <div className="flex flex-wrap gap-2">
+            <BotaoLink href={`/ver-como-colaborador?colaborador=${atual.id}`} variante="secundario">Ver como o colaborador</BotaoLink>
+            <BotaoLink href={`/espelho/${atual.id}?mes=${mes}`} variante="secundario">Imprimir espelho</BotaoLink>
+          </div>
+        }
       />
 
       <div className="flex flex-col gap-3 mb-5 sm:flex-row sm:flex-wrap sm:items-center">
