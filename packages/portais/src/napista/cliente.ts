@@ -66,6 +66,8 @@ async function pedirToken(corpo: Record<string, string>): Promise<TokensNapista>
     throw new ErroNapista("O NaPista não respondeu");
   }
   const j: any = await r.json().catch(() => null);
+  // Só o status e o tipo da resposta (nunca o corpo nem tokens): é o que diferencia o 403 do firewall de um código recusado.
+  if (!r.ok || !j?.access_token) console.error(`[napista] token recusado: HTTP ${r.status} ${r.headers.get("content-type") ?? ""} ${corpo.grant_type}`);
   if (!r.ok || !j?.access_token) throw new ErroNapista(`O NaPista recusou o acesso${j?.error_description ? `: ${String(j.error_description).slice(0, 150)}` : ""}`, r.status === 400 ? 401 : r.status);
   return { access: j.access_token, refresh: j.refresh_token ?? corpo.refresh_token ?? "", expiraEm: Date.now() + Number(j.expires_in ?? 300) * 1000 };
 }
