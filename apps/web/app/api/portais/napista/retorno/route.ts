@@ -14,7 +14,11 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code");
   if (!code) return voltar("napista=invalida");
   const r = await concluirConexaoNapista(code, url.searchParams.get("state") ?? "", base, { tenantId: user.tenantId, userId: user.id });
-  if (!r.ok) return voltar(`napista=${r.motivo}`);
+  if (!r.ok) {
+    // O motivo ia para o lixo: em 01/12 a conexão falhou por 403 do NaPista e não havia rastro em lugar nenhum.
+    console.error("[napista] retorno falhou:", r.motivo, "erro" in r ? r.erro : "");
+    return voltar(`napista=${r.motivo}`);
+  }
   await logAudit({ actor: user, action: "portais.napista.conectar" });
   return voltar("napista=conectada");
 }
