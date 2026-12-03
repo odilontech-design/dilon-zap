@@ -177,6 +177,23 @@ export async function contaDoLoginUnificado(app: AppInstagram, token: string): P
       }
     })());
   if (achou) return String(achou);
+  // Token de usuário do sistema: ele representa um portfólio empresarial, e as contas do Instagram liberadas são dele.
+  const negocio = await tenta("me?fields=business", (r) => r?.business?.id);
+  const arestas = ["owned_instagram_accounts", "instagram_business_accounts", "client_instagram_accounts"];
+  const resultadoPortfolio: string[] = [];
+  if (negocio) {
+    for (const aresta of arestas) {
+      try {
+        const r = await chamar<any>(`${graph()}/${VERSAO}/${encodeURIComponent(String(negocio))}/${aresta}?fields=id,username&limit=25`, auth);
+        const lista: { id?: string; username?: string }[] = Array.isArray(r?.data) ? r.data : [];
+        resultadoPortfolio.push(`${aresta}=ok(${lista.length})`);
+        if (lista[0]?.id) return String(lista[0].id);
+      } catch (e) {
+        resultadoPortfolio.push(`${aresta}=${e instanceof Error ? e.message.slice(0, 60) : "erro"}`);
+      }
+    }
+  }
+  console.error(`[instagram] portfólio do token: ${negocio ? "encontrado" : "não encontrado (me?fields=business vazio)"}${resultadoPortfolio.length ? " | " + resultadoPortfolio.join(" | ") : ""}`);
   // Diagnóstico para o log do servidor (só rotas e códigos de resultado: nunca token nem ids): o que esse token enxerga.
   const sonda = async (rota: string) => {
     try {
@@ -186,7 +203,7 @@ export async function contaDoLoginUnificado(app: AppInstagram, token: string): P
       return `${rota.split("?")[0]}=${e instanceof Error ? e.message.slice(0, 80) : "erro"}`;
     }
   };
-  console.error("[instagram] sondagem do token:", (await Promise.all(["me?fields=id,name", "me/permissions", "me/accounts?limit=5", "me/businesses?limit=5", "me/instagram_accounts?limit=5"].map(sonda))).join(" | "));
+  console.error("[instagram] sondagem do token:", (await Promise.all(["me?fields=id,name,business", "me/permissions", "me/accounts?limit=5", "me/businesses?limit=5", "me/instagram_accounts?limit=5"].map(sonda))).join(" | "));
   // Só os nomes dos escopos e quantos ativos cada um trouxe (nunca token nem ids): diz à Dilon o que a Meta liberou.
   const resumo = escopos.map((g) => `${g.scope}(${g.target_ids?.length ?? 0})`).join(", ") || "nenhum";
   throw new ErroInstagram(`O login não liberou nenhuma conta do Instagram. Conecte de novo e, na tela da Meta, marque a conta do Instagram da loja. (Meta liberou: ${resumo})`);
