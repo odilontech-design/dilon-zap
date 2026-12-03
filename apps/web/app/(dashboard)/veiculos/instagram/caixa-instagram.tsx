@@ -22,7 +22,7 @@ const RETORNO: Record<string, { texto: string; erro?: boolean }> = {
   "conectada-sem-webhook": { texto: "Instagram conectado, mas a Meta ainda não confirmou o envio das mensagens novas. Veja o aviso abaixo.", erro: true },
   negada: { texto: "A autorização foi negada no Instagram.", erro: true },
   invalida: { texto: "O retorno do Instagram não confere com o pedido. Tente conectar de novo.", erro: true },
-  falhou: { texto: "O Instagram não confirmou a conexão. Tente de novo em instantes.", erro: true },
+  falhou: { texto: "A conexão com o Instagram não foi concluída.", erro: true },
   "outra-loja": { texto: "Esta conta do Instagram já está conectada em outra loja.", erro: true },
   "nao-configurada": { texto: "A integração com o Instagram ainda não foi configurada no servidor.", erro: true },
 };
@@ -44,7 +44,8 @@ export function CaixaInstagram() {
   const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
   useEffect(() => {
     const r = params.get("ig");
-    if (r && RETORNO[r]) setAviso(RETORNO[r]);
+    const detalhe = params.get("erro");
+    if (r && RETORNO[r]) setAviso(detalhe ? { ...RETORNO[r], texto: `${RETORNO[r].texto} Motivo: ${detalhe.slice(0, 300)}` } : RETORNO[r]);
   }, [params]);
   if (!data) return <p className="text-sm text-neutral-500">Carregando…</p>;
   const conta = data.conta;
