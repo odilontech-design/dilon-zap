@@ -137,10 +137,40 @@ export type PerfilInstagram = { id: string; username: string; nome: string | nul
 export async function contaDoLoginUnificado(app: AppInstagram, token: string): Promise<string> {
   const q = new URLSearchParams({ input_token: token, access_token: `${app.id}|${app.segredo}` });
   const j = await chamar<{ data?: { granular_scopes?: { scope?: string; target_ids?: (string | number)[] }[] } }>(`${graph()}/${VERSAO}/debug_token?${q}`);
-  for (const g of j.data?.granular_scopes ?? []) {
+  const escopos = j.data?.granular_scopes ?? [];
+  for (const g of escopos) {
     if (g.scope?.startsWith("instagram_") && g.target_ids?.length) return String(g.target_ids[0]);
   }
-  throw new ErroInstagram("O login não liberou nenhuma conta do Instagram. Conecte de novo e, na tela da Meta, marque a conta do Instagram da loja.");
+  // A Meta nem sempre lista a conta do Instagram nos escopos: tenta pelas Páginas e pelo portfólio liberados.
+  const auth = { headers: { Authorization: `Bearer ${token}` } };
+  const tenta = async (caminho: string, extrair: (r: any) => string | undefined): Promise<string | undefined> => {
+    try {
+      return extrair(await chamar<any>(`${graph()}/${VERSAO}/${caminho}`, auth));
+    } catch {
+      return undefined;
+    }
+  };
+  const doTipo = (...nomes: string[]) => escopos.filter((g) => g.scope && nomes.includes(g.scope)).flatMap((g) => (g.target_ids ?? []).map(String));
+  const achou =
+    (await tenta("me/accounts?fields=instagram_business_account&limit=25", (r) => r?.data?.find((p: any) => p?.instagram_business_account?.id)?.instagram_business_account?.id)) ??
+    (await (async () => {
+      for (const pagina of doTipo("pages_show_list", "pages_messaging", "pages_read_engagement")) {
+        const id = await tenta(`${encodeURIComponent(pagina)}?fields=instagram_business_account`, (r) => r?.instagram_business_account?.id);
+        if (id) return id;
+      }
+    })()) ??
+    (await (async () => {
+      for (const negocio of doTipo("business_management")) {
+        for (const aresta of ["owned_instagram_accounts", "instagram_business_accounts", "client_instagram_accounts"]) {
+          const id = await tenta(`${encodeURIComponent(negocio)}/${aresta}?fields=id,username&limit=25`, (r) => r?.data?.[0]?.id);
+          if (id) return id;
+        }
+      }
+    })());
+  if (achou) return String(achou);
+  // Só os nomes dos escopos e quantos ativos cada um trouxe (nunca token nem ids): diz à Dilon o que a Meta liberou.
+  const resumo = escopos.map((g) => `${g.scope}(${g.target_ids?.length ?? 0})`).join(", ") || "nenhum";
+  throw new ErroInstagram(`O login não liberou nenhuma conta do Instagram. Conecte de novo e, na tela da Meta, marque a conta do Instagram da loja. (Meta liberou: ${resumo})`);
 }
 
 export async function perfilInstagram(token: string, contaId?: string): Promise<PerfilInstagram> {
