@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const estado = process.env.PORTAIS_CHAVE ? lerEstado(state, process.env.PORTAIS_CHAVE) : null;
   if (!code || !estado || estado.portal !== "INSTAGRAM" || estado.tenantId !== user.tenantId || estado.userId !== user.id) return voltar("ig=invalida");
   const r = await concluirConexaoInstagram(code, state, base);
-  if (!r.ok) return voltar(`ig=${r.motivo}`);
+  if (!r.ok) return voltar(`ig=${r.motivo}${r.erro ? `&erro=${encodeURIComponent(r.erro)}` : ""}`);
   await logAudit({ actor: user, action: "instagram.conectar", metadata: { username: r.username } });
   return voltar(r.webhook ? "ig=conectada" : "ig=conectada-sem-webhook");
 }

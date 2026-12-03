@@ -52,10 +52,14 @@ export async function concluirConexaoInstagram(code: string, state: string, urlB
   if (!app || !segredo()) return { ok: false, motivo: "nao-configurada" };
   const estado = lerEstado(state, segredo());
   if (!estado || estado.portal !== "INSTAGRAM") return { ok: false, motivo: "invalida" };
+  let etapa = "trocar o código pelo token";
   try {
     const curto = await trocarCodigoInstagram(app, urlDeRetornoInstagram(urlBase), code);
+    etapa = "guardar o token";
     const longo = await tokenLongoInstagram(app, curto.token, curto.expiraEm);
+    etapa = "descobrir a conta do Instagram liberada";
     const contaId = modoUnificado() ? await contaDoLoginUnificado(app, longo.token) : undefined;
+    etapa = "ler o perfil da conta do Instagram";
     const perfil = await perfilInstagram(longo.token, contaId);
     const dono = await prisma.instagramConta.findUnique({ where: { igUserId: perfil.id }, select: { tenantId: true } });
     if (dono && dono.tenantId !== estado.tenantId) return { ok: false, motivo: "outra-loja" };
@@ -70,7 +74,10 @@ export async function concluirConexaoInstagram(code: string, state: string, urlB
     await prisma.instagramConta.upsert({ where: { tenantId: estado.tenantId }, create: { tenantId: estado.tenantId, ...dados }, update: dados });
     return { ok: true, username: perfil.username, webhook };
   } catch (e) {
-    return { ok: false, motivo: "falhou", erro: e instanceof Error ? e.message : undefined };
+    // O motivo da Meta vai para a tela (sem nada que pareça token) e para o log do servidor: sem ele não dá para corrigir.
+    const motivo = (e instanceof Error ? e.message : String(e)).replace(/[A-Za-z0-9_-]{40,}/g, "[…]").slice(0, 300);
+    console.error(`[instagram] conexão falhou ao ${etapa}: ${motivo}`);
+    return { ok: false, motivo: "falhou", erro: `Falhou ao ${etapa}: ${motivo}` };
   }
 }
 
