@@ -137,9 +137,18 @@ export type PerfilInstagram = { id: string; username: string; nome: string | nul
 export async function contaDoLoginUnificado(app: AppInstagram, token: string): Promise<string> {
   const q = new URLSearchParams({ input_token: token, access_token: `${app.id}|${app.segredo}` });
   const j = await chamar<{ data?: { granular_scopes?: { scope?: string; target_ids?: (string | number)[] }[] } }>(`${graph()}/${VERSAO}/debug_token?${q}`);
-  const escopos = j.data?.granular_scopes ?? [];
-  for (const g of escopos) {
-    if (g.scope?.startsWith("instagram_") && g.target_ids?.length) return String(g.target_ids[0]);
+  let escopos = j.data?.granular_scopes ?? [];
+  const daConta = (lista: typeof escopos) => lista.find((g) => g.scope?.startsWith("instagram_") && g.target_ids?.length)?.target_ids?.[0];
+  if (daConta(escopos) !== undefined) return String(daConta(escopos));
+  // Com o token do app a Meta pode omitir os ativos: pergunta de novo com o próprio token da pessoa.
+  try {
+    const q2 = new URLSearchParams({ input_token: token, access_token: token });
+    const j2 = await chamar<{ data?: { granular_scopes?: { scope?: string; target_ids?: (string | number)[] }[] } }>(`${graph()}/${VERSAO}/debug_token?${q2}`);
+    const outros = j2.data?.granular_scopes ?? [];
+    if (daConta(outros) !== undefined) return String(daConta(outros));
+    if (outros.length > escopos.length) escopos = outros;
+  } catch {
+    // segue para as outras tentativas
   }
   // A Meta nem sempre lista a conta do Instagram nos escopos: tenta pelas Páginas e pelo portfólio liberados.
   const auth = { headers: { Authorization: `Bearer ${token}` } };
@@ -168,6 +177,16 @@ export async function contaDoLoginUnificado(app: AppInstagram, token: string): P
       }
     })());
   if (achou) return String(achou);
+  // Diagnóstico para o log do servidor (só rotas e códigos de resultado: nunca token nem ids): o que esse token enxerga.
+  const sonda = async (rota: string) => {
+    try {
+      const r = await chamar<any>(`${graph()}/${VERSAO}/${rota}`, auth);
+      return `${rota.split("?")[0]}=ok(${Array.isArray(r?.data) ? r.data.length : Object.keys(r ?? {}).join("+")})`;
+    } catch (e) {
+      return `${rota.split("?")[0]}=${e instanceof Error ? e.message.slice(0, 80) : "erro"}`;
+    }
+  };
+  console.error("[instagram] sondagem do token:", (await Promise.all(["me?fields=id,name", "me/permissions", "me/accounts?limit=5", "me/businesses?limit=5", "me/instagram_accounts?limit=5"].map(sonda))).join(" | "));
   // Só os nomes dos escopos e quantos ativos cada um trouxe (nunca token nem ids): diz à Dilon o que a Meta liberou.
   const resumo = escopos.map((g) => `${g.scope}(${g.target_ids?.length ?? 0})`).join(", ") || "nenhum";
   throw new ErroInstagram(`O login não liberou nenhuma conta do Instagram. Conecte de novo e, na tela da Meta, marque a conta do Instagram da loja. (Meta liberou: ${resumo})`);
