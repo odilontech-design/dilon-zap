@@ -14,7 +14,7 @@ export async function GET(req: Request) {
       where: { tenantId: user.tenantId },
       orderBy: { ultimaMensagemEm: "desc" },
       take: 100,
-      select: { id: true, nome: true, username: true, ultimoTexto: true, ultimaMensagemEm: true, ultimaEntradaEm: true, naoLidas: true, respondidaEm: true, telefone: true, negociacaoId: true },
+      select: { id: true, nome: true, username: true, ultimoTexto: true, ultimaMensagemEm: true, ultimaEntradaEm: true, naoLidas: true, respondidaEm: true, telefone: true, negociacaoId: true, vendedorIa: { select: { status: true, motivo: true } } },
     }),
     prisma.instagramConversa.aggregate({ where: { tenantId: user.tenantId }, _sum: { naoLidas: true } }),
   ]);

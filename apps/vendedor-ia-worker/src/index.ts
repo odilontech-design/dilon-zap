@@ -27,7 +27,7 @@ const numero = (nome: string, padrao: number) => {
 
 async function main() {
   dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
-  const { ciclo, cicloDoVendedor, cicloDeRespostaImediata, cicloDeAcompanhamento, precisaVerificar, verificarConexao } = await import("@dilon-zap/vendedor-ia");
+  const { ciclo, cicloDoVendedor, cicloDeRespostaImediata, cicloDeAcompanhamento, cicloInstagram, precisaVerificar, verificarConexao } = await import("@dilon-zap/vendedor-ia");
   const { chaveAnthropicDoServidor } = await import("@dilon-zap/sdr-core");
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
 
@@ -97,6 +97,15 @@ async function main() {
         if (r.respondidas || r.erros) console.log(`[vendedor-ia] respondidas ${r.respondidas}, erros ${r.erros}`);
       } catch (e) {
         console.error("[vendedor-ia] ciclo falhou:", e instanceof Error ? e.message : e);
+      }
+    }
+    // Instagram da loja (só em loja que ligou o interruptor do Instagram): responde as mensagens diretas pela API da Meta.
+    if (apiKey) {
+      try {
+        const r = await cicloInstagram({ cliente, urlDoSite: process.env.NEXTAUTH_URL ?? null });
+        if (r.respondidas || r.erros) console.log(`[vendedor-ia/instagram] respondidas ${r.respondidas}, erros ${r.erros}`);
+      } catch (e) {
+        console.error("[vendedor-ia/instagram] ciclo falhou:", e instanceof Error ? e.message : e);
       }
     }
     // Vendedor de SaaS do SDR: só age em empresa com o SDR e o vendedor ligados, e só em conversa de quem respondeu a uma

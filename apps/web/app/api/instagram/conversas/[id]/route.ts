@@ -6,7 +6,7 @@ import { equipe } from "@/lib/instagram-api";
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const { user, bloqueio } = await equipe();
   if (bloqueio) return bloqueio;
-  const conversa = await prisma.instagramConversa.findFirst({ where: { id: params.id, tenantId: user.tenantId }, select: { id: true, nome: true, username: true, ultimaEntradaEm: true, telefone: true, negociacaoId: true } });
+  const conversa = await prisma.instagramConversa.findFirst({ where: { id: params.id, tenantId: user.tenantId }, select: { id: true, nome: true, username: true, ultimaEntradaEm: true, telefone: true, negociacaoId: true, vendedorIa: { select: { status: true, motivo: true, resumo: true } } } });
   if (!conversa) return NextResponse.json({ error: "conversa não encontrada" }, { status: 404 });
   const mensagens = await prisma.instagramMensagem.findMany({ where: { conversaId: conversa.id }, orderBy: { enviadaEm: "asc" }, take: 300, select: { id: true, direcao: true, texto: true, enviadaEm: true } });
   await prisma.instagramConversa.update({ where: { id: conversa.id }, data: { naoLidas: 0 } });
