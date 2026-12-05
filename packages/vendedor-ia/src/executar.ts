@@ -265,7 +265,7 @@ async function registrarUso(conversa: Conversa, r: Anthropic.Beta.BetaMessage, m
 /* --------------------------------------------------------------- ferramentas */
 
 type Contexto = { conversa: Conversa; loja: Loja; deps: Dependencias; agora: Date };
-type Resultado = { texto: string; erro?: boolean; transferiu?: boolean };
+export type Resultado = { texto: string; erro?: boolean; transferiu?: boolean };
 
 export async function executarFerramenta(p: { name: string; input: unknown }, ctx: Contexto): Promise<Resultado> {
   // O modo estrito garante o formato, mas a entrada continua vindo de fora:
@@ -287,7 +287,8 @@ export async function executarFerramenta(p: { name: string; input: unknown }, ct
   }
 }
 
-async function buscarEstoque(e: Record<string, unknown>, ctx: Contexto): Promise<Resultado> {
+/** Também usada pelo Vendedor IA do Instagram: só precisa da loja e da hora. */
+export async function buscarEstoque(e: Record<string, unknown>, ctx: Pick<Contexto, "loja" | "agora">): Promise<Resultado> {
   const where: Prisma.VeiculoWhereInput = { tenantId: ctx.loja.tenantId, status: { in: ["DISPONIVEL", "RESERVADO"] } };
   const filtros: Prisma.VeiculoWhereInput[] = [];
   // Texto e marca são conferidos aqui, sem acento (o banco não ignora acento: "Citroën" não acha "Citroen").

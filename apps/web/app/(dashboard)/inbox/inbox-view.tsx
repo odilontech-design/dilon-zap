@@ -21,6 +21,8 @@ import {
   type TipoDeLinha,
 } from "@/lib/formatar-texto";
 import { Avatar } from "@/components/avatar";
+import { ConversaInstagram } from "../veiculos/instagram/conversa-instagram";
+import { ListaDoInstagram, SeletorDeCanal, type CaixaDoInstagram, type Canal } from "./instagram-no-inbox";
 import { VisualizadorDeImagens } from "@/components/visualizador-de-imagens";
 import {
   contactLabel,
@@ -275,6 +277,18 @@ export function InboxView({ ehFinanceiro, meuId, alertaSemRespostaMin = null }: 
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [showNewConversation, setShowNewConversation] = useState(false);
 
+  // Instagram como segundo canal do Inbox. A rota responde erro nas empresas sem o recurso Veículos, e aí
+  // `instagram` fica indefinido e o seletor de canal nem aparece: o Inbox do WhatsApp segue exatamente como era.
+  const [canal, setCanal] = useState<Canal>("WHATSAPP");
+  const [instagramAberta, setInstagramAberta] = useState<string | null>(null);
+  const { data: instagram, mutate: mutateInstagram } = useSWR<CaixaDoInstagram>("/api/instagram/conversas", fetcher, {
+    refreshInterval: 10_000,
+    shouldRetryOnError: false,
+  });
+  const temInstagram = !!instagram?.conta;
+  const noInstagram = temInstagram && canal === "INSTAGRAM";
+  const abertoNaTela = noInstagram ? instagramAberta : selectedId;
+
   const query = new URLSearchParams({ status: tab });
   if (search.trim()) query.set("search", search.trim());
   if (tagFilter) query.set("tag", tagFilter);
@@ -347,7 +361,7 @@ export function InboxView({ ehFinanceiro, meuId, alertaSemRespostaMin = null }: 
     <div className="flex h-[calc(100dvh-3rem)] md:h-screen">
       <div
         className={`${
-          selectedId ? "hidden" : "flex"
+          abertoNaTela ? "hidden" : "flex"
         } md:flex w-full md:w-80 shrink-0 border-r border-neutral-200 flex-col`}
       >
         <div className="flex items-center justify-between px-4 py-4 border-b border-neutral-200">
@@ -359,6 +373,9 @@ export function InboxView({ ehFinanceiro, meuId, alertaSemRespostaMin = null }: 
             + Nova conversa
           </button>
         </div>
+        {temInstagram && <SeletorDeCanal canal={canal} onEscolher={(c) => { setCanal(c); setSelectedId(null); setInstagramAberta(null); }} naoLidasInstagram={instagram?.naoLidas ?? 0} />}
+        {noInstagram && <ListaDoInstagram conversas={instagram?.conversas ?? []} aberta={instagramAberta} onAbrir={setInstagramAberta} />}
+        {!noInstagram && (<>
         <div className="flex border-b border-neutral-200">
           {TABS.map((t) => (
             <button
@@ -580,9 +597,16 @@ export function InboxView({ ehFinanceiro, meuId, alertaSemRespostaMin = null }: 
             </button>
           ))}
         </div>
+        </>)}
       </div>
-      <div className={`${selectedId ? "block" : "hidden"} md:block flex-1 min-w-0`}>
-        {selectedId ? (
+      <div className={`${abertoNaTela ? "block" : "hidden"} md:block flex-1 min-w-0`}>
+        {noInstagram && instagramAberta ? (
+          <div className="h-full p-3">
+            <ConversaInstagram key={instagramAberta} id={instagramAberta} altura="h-full" onMudou={() => mutateInstagram()} onVoltar={() => setInstagramAberta(null)} />
+          </div>
+        ) : noInstagram ? (
+          <div className="flex items-center justify-center h-full text-sm text-neutral-400">Selecione uma conversa</div>
+        ) : selectedId ? (
           <ConversationThread
             conversationId={selectedId}
             ehFinanceiro={ehFinanceiro}

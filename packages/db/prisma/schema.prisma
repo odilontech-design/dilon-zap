@@ -4066,6 +4066,11 @@ model VendedorIaConfig {
   rodizioUsuarioIds String[] @default([])
   rodizioUltimoId  String?
 
+  // A IA também responde as mensagens diretas do Instagram da loja. Interruptor próprio: ligar a IA no WhatsApp não faz
+  // ela sair respondendo no Instagram. Só vale para mensagens depois de `instagramDesde`.
+  instagram      Boolean   @default(false)
+  instagramDesde DateTime?
+
   updatedAt DateTime @updatedAt
 }
 
@@ -4087,6 +4092,30 @@ model VendedorIaConversa {
   resumo String?
 
   // Até onde a IA já respondeu (createdAt da última mensagem do cliente tratada).
+  respondidoAte DateTime?
+  turnos        Int       @default(0)
+
+  iniciadaEm    DateTime  @default(now())
+  transferidaEm DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@index([tenantId, iniciadaEm])
+  @@index([tenantId, status])
+}
+
+/// O estado da IA numa conversa do Instagram (espelho do VendedorIaConversa, que é do WhatsApp). Sem linha = a IA ainda não atendeu.
+model VendedorIaInstagram {
+  conversaId String            @id
+  conversa   InstagramConversa @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  tenantId   String
+
+  status StatusConversaIa @default(ATIVA)
+  // Por que saiu da IA: "pedido do cliente", "equipe respondeu", "limite de respostas da IA na conversa".
+  motivo String?
+  // Resumo que a IA deixou para o vendedor ao transferir.
+  resumo String?
+
+  // Até onde a IA já respondeu (a hora da última mensagem do cliente tratada).
   respondidoAte DateTime?
   turnos        Int       @default(0)
 
@@ -4360,6 +4389,8 @@ model InstagramConversa {
 
   createdAt DateTime            @default(now())
   mensagens InstagramMensagem[]
+
+  vendedorIa VendedorIaInstagram?
 
   @@unique([contaId, igsid])
   @@index([tenantId, ultimaMensagemEm])

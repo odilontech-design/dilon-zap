@@ -145,6 +145,9 @@ services:
       WORKER_INTERNAL_SECRET: ${WORKER_INTERNAL_SECRET}
       # Endereço do site, para o link do carro na vitrine.
       NEXTAUTH_URL: ${NEXTAUTH_URL}
+      # Instagram: a IA responde as mensagens diretas pela API da Meta. Precisa decifrar o token da conta e saber o modo do login.
+      PORTAIS_CHAVE: ${PORTAIS_CHAVE:-}
+      INSTAGRAM_CONFIG_ID: ${INSTAGRAM_CONFIG_ID:-}
       # Aviso no celular quando o rodízio atribui uma conversa a um vendedor (sem estas chaves o aviso simplesmente não sai).
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}

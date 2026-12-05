@@ -22,6 +22,7 @@ type Dados = {
     acompanhamentoPorHora: number;
     rodizio: boolean;
     rodizioUsuarioIds: string[];
+    instagram: boolean;
   };
   setores: { id: string; nome: string }[];
   usuarios: { id: string; name: string; role: string }[];
@@ -227,6 +228,17 @@ export function ConfigVendedorIa() {
           </label>
           <p className="text-xs text-neutral-500">
             Só vale para leads que chegarem depois de ligar (os antigos não recebem). Só das 7h às 22h, até 1 hora depois do lead chegar, com pelo menos 20 segundos entre uma mensagem e outra, e nunca para quem já está em conversa com a loja. O teto por hora protege o número da loja: muitas mensagens para números novos de uma vez podem levar o WhatsApp a bloquear o número. Cada lead atendido conta no limite de leads do mês. Precisa do Vendedor IA ligado.
+          </p>
+        </section>
+
+        <section className={secao}>
+          <h2 className="text-sm font-semibold">Instagram</h2>
+          <label className="flex items-start gap-2 text-sm">
+            <input id="ia-instagram" type="checkbox" checked={f.instagram} onChange={(e) => setF({ ...f, instagram: e.target.checked })} className="mt-1" />
+            <span>A IA também responde as mensagens diretas do Instagram da loja.</span>
+          </label>
+          <p className="text-xs text-neutral-500">
+            Precisa do Instagram conectado (Veículos &gt; Instagram) e do Vendedor IA ligado. Só responde mensagens que chegarem depois de ligar, e só dentro das 24 horas que o Instagram permite. A IA escreve em texto simples e manda a ficha do carro com o link da vitrine (o Instagram não recebe fotos por aqui). Se uma pessoa da equipe responder, a IA sai da conversa; quando passa para a equipe, todos recebem aviso no celular. Cada lead atendido conta no limite de leads do mês. Se o Instagram da loja tiver resposta automática, ela continua funcionando junto: desligue-a no app do Instagram para o cliente não receber duas mensagens.
           </p>
         </section>
 
